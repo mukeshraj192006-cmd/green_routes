@@ -14,11 +14,12 @@ export default function WorkerDashboardPage() {
   const firestore = useFirestore();
   const [view, setView] = useState<'map' | 'list'>('map');
 
+  // STRICT GUARD: Match security rules by filtering by assignedCollectorId
   const tasksQuery = useMemoFirebase(() => {
     if (!firestore || !user || user.role !== 'Worker') return null;
     return query(
       collection(firestore, 'wasteRequests'),
-      where('assignedWorkerId', '==', user.uid),
+      where('assignedCollectorId', '==', user.uid),
       orderBy('requestedAt', 'desc')
     );
   }, [firestore, user?.uid, user?.role]);

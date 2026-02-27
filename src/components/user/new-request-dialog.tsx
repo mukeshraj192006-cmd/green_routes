@@ -46,9 +46,9 @@ export function NewRequestDialog({ children }: { children: React.ReactNode }) {
     setLoading(true);
     try {
       const now = new Date().toISOString();
-      // Ensure we use the correct field name matching Security Rules: householdUserId
+      // Ensure we use the correct field name matching Security Rules: householdId
       await addDoc(collection(firestore, 'wasteRequests'), {
-        householdUserId: user.uid,
+        householdId: user.uid,
         userName: user.displayName || 'User',
         requestLocationLatitude: 9.932,
         requestLocationLongitude: 78.12,

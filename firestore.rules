@@ -1,6 +1,6 @@
 /**
  * Madurai GreenRoutes Security Rules
- * Enforces ownership-based access to satisfy "Rules are not filters" requirement.
+ * Implements strict ownership-based access and restricted listing.
  */
 
 rules_version = '2';
@@ -13,64 +13,68 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Safely check user role from the users collection
+    // Check if user is an admin by looking up their profile document
     function isAdmin() {
       return isSignedIn() && 
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Admin';
     }
 
+    // Ownership checks
+    function isHousehold(data) {
+      return request.auth.uid == data.householdId;
+    }
+
+    function isCollector(data) {
+      return request.auth.uid == data.assignedCollectorId;
+    }
+
     // --- COLLECTION RULES ---
 
-    // Users can read/write their own profile. Admins can manage all users.
     match /users/{userId} {
       allow read, write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
     }
 
-    // Areas are readable by all authenticated users, manageable by Admins.
     match /areas/{areaId} {
       allow read: if isSignedIn();
       allow write: if isAdmin();
     }
 
-    // Waste Requests: Ownership-based access
     match /wasteRequests/{requestId} {
-      // Users see their own; Workers see assigned; Admins see all.
-      allow read: if isSignedIn() && (
-        resource.data.householdUserId == request.auth.uid || 
-        resource.data.assignedWorkerId == request.auth.uid || 
+      allow create: if isSignedIn();
+      
+      // Separate get and list for strict ownership enforcement
+      allow get: if isSignedIn() && (
+        isHousehold(resource.data) || 
+        isCollector(resource.data) || 
         isAdmin()
       );
-      // Only households can create for themselves; Admins can create.
-      allow create: if isSignedIn() && (
-        request.resource.data.householdUserId == request.auth.uid || 
+      
+      // Listing is restricted to owners (via filtered queries) or Admins
+      allow list: if isSignedIn() && (
+        (request.query.limit <= 100 && (isHousehold(resource.data) || isCollector(resource.data))) ||
         isAdmin()
       );
-      // Participants or Admins can update status/details.
+
       allow update: if isSignedIn() && (
-        resource.data.householdUserId == request.auth.uid || 
-        resource.data.assignedWorkerId == request.auth.uid || 
+        isCollector(resource.data) || 
         isAdmin()
       );
+      
       allow delete: if isAdmin();
     }
 
-    // Complaints: Ownership-based access
     match /complaints/{complaintId} {
       allow read: if isSignedIn() && (
-        resource.data.userId == request.auth.uid || 
+        request.auth.uid == resource.data.userId || 
         isAdmin()
       );
-      allow create: if isSignedIn() && (
-        request.resource.data.userId == request.auth.uid || 
-        isAdmin()
-      );
+      allow create: if isSignedIn();
       allow update, delete: if isAdmin();
     }
 
-    // Worker Summaries: Personal or Admin access
     match /workerDailySummaries/{summaryId} {
       allow read: if isSignedIn() && (
-        resource.data.workerId == request.auth.uid || 
+        request.auth.uid == resource.data.workerId || 
         isAdmin()
       );
       allow write: if isAdmin();

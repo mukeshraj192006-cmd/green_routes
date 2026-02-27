@@ -17,12 +17,12 @@ export interface UserProfile {
 
 export interface CollectionRequest {
   id: string;
-  userId: string;
+  householdId: string;
   userName: string;
   address: string;
   wasteType: WasteType;
   status: RequestStatus;
-  workerId?: string;
+  assignedCollectorId?: string;
   timestamp: string;
   location: {
     latitude: number;
