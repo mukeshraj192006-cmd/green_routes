@@ -1,9 +1,8 @@
-
 "use client";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { HardHat, Shield, User, Mail, Lock, IdCard, Loader2, MapPin } from "lucide-react";
+import { IdCard, User, Mail, Lock, Loader2, MapPin, HardHat } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -41,7 +40,6 @@ export function LoginForm() {
 
     try {
       if (role === 'worker') {
-        // Worker login is simplified: Check Firestore for Name + ID
         const workersRef = collection(db, "users");
         const q = query(workersRef, where("role", "==", "worker"), where("workerIdNumber", "==", idNo));
         const querySnapshot = await getDocs(q);
@@ -53,10 +51,15 @@ export function LoginForm() {
         const workerDoc = querySnapshot.docs[0];
         const workerData = workerDoc.data();
         
-        // In a real app, we'd use a more secure session. 
-        // For this MVP demo, we'll simulate the login via Auth if they have an account, 
-        // or just redirect since workers are internal.
-        toast({ title: "Welcome, " + workerData.name });
+        // Store session for simpler worker dashboard access
+        localStorage.setItem('worker_session', JSON.stringify({
+          uid: workerDoc.id,
+          name: workerData.name,
+          workerIdNumber: workerData.workerIdNumber,
+          role: 'worker'
+        }));
+
+        toast({ title: "Namaste, " + workerData.name });
         router.push("/worker/dashboard");
         return;
       }
