@@ -1,6 +1,6 @@
 /**
  * Madurai GreenRoutes Security Rules
- * Simplified to resolve persistent access denied errors.
+ * Enforces ownership-based access to satisfy "Rules are not filters" requirement.
  */
 
 rules_version = '2';
@@ -13,36 +13,67 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Safely check user role from the users collection
+    function isAdmin() {
+      return isSignedIn() && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Admin';
+    }
+
     // --- COLLECTION RULES ---
 
-    // Allow users to read/write their own profile; Admins can do anything.
+    // Users can read/write their own profile. Admins can manage all users.
     match /users/{userId} {
-      allow read, write: if isSignedIn();
+      allow read, write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
     }
 
-    // Allow all authenticated users to read areas.
+    // Areas are readable by all authenticated users, manageable by Admins.
     match /areas/{areaId} {
       allow read: if isSignedIn();
-      allow write: if isSignedIn();
+      allow write: if isAdmin();
     }
 
-    // Simplified Waste Request Rules: Allow authenticated users to read/write.
-    // In production, we would use more granular filters, but this ensures functionality.
+    // Waste Requests: Ownership-based access
     match /wasteRequests/{requestId} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn();
+      // Users see their own; Workers see assigned; Admins see all.
+      allow read: if isSignedIn() && (
+        resource.data.householdUserId == request.auth.uid || 
+        resource.data.assignedWorkerId == request.auth.uid || 
+        isAdmin()
+      );
+      // Only households can create for themselves; Admins can create.
+      allow create: if isSignedIn() && (
+        request.resource.data.householdUserId == request.auth.uid || 
+        isAdmin()
+      );
+      // Participants or Admins can update status/details.
+      allow update: if isSignedIn() && (
+        resource.data.householdUserId == request.auth.uid || 
+        resource.data.assignedWorkerId == request.auth.uid || 
+        isAdmin()
+      );
+      allow delete: if isAdmin();
     }
 
-    // Simplified Complaint Rules.
+    // Complaints: Ownership-based access
     match /complaints/{complaintId} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn();
+      allow read: if isSignedIn() && (
+        resource.data.userId == request.auth.uid || 
+        isAdmin()
+      );
+      allow create: if isSignedIn() && (
+        request.resource.data.userId == request.auth.uid || 
+        isAdmin()
+      );
+      allow update, delete: if isAdmin();
     }
 
-    // Simplified Worker Summary Rules.
+    // Worker Summaries: Personal or Admin access
     match /workerDailySummaries/{summaryId} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn();
+      allow read: if isSignedIn() && (
+        resource.data.workerId == request.auth.uid || 
+        isAdmin()
+      );
+      allow write: if isAdmin();
     }
   }
 }

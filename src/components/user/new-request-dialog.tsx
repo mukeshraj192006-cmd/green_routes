@@ -46,8 +46,10 @@ export function NewRequestDialog({ children }: { children: React.ReactNode }) {
     setLoading(true);
     try {
       const now = new Date().toISOString();
+      // Ensure we use the correct field name matching Security Rules: householdUserId
       await addDoc(collection(firestore, 'wasteRequests'), {
         householdUserId: user.uid,
+        userName: user.displayName || 'User',
         requestLocationLatitude: 9.932,
         requestLocationLongitude: 78.12,
         requestLocationAddress: '123 Anna Nagar, Madurai',
@@ -55,7 +57,7 @@ export function NewRequestDialog({ children }: { children: React.ReactNode }) {
         status: 'Pending',
         requestedAt: now,
         scheduledCollectionDate: now.split('T')[0],
-        areaId: 'area_1', // Default area
+        areaId: 'area_1',
         createdAt: now,
         updatedAt: now,
       });

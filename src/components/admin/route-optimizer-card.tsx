@@ -29,15 +29,17 @@ export function RouteOptimizerCard() {
   const firestore = useFirestore();
   const { user } = useUser();
 
+  const isAdmin = user?.role === 'Admin';
+
   const requestsQuery = useMemoFirebase(() => {
-    if (!firestore || user?.role !== 'Admin') return null;
+    if (!firestore || !isAdmin) return null;
     return query(collection(firestore, 'wasteRequests'), where('status', '==', 'Pending'));
-  }, [firestore, user?.role]);
+  }, [firestore, isAdmin]);
 
   const workersQuery = useMemoFirebase(() => {
-    if (!firestore || user?.role !== 'Admin') return null;
+    if (!firestore || !isAdmin) return null;
     return query(collection(firestore, 'users'), where('role', '==', 'Worker'));
-  }, [firestore, user?.role]);
+  }, [firestore, isAdmin]);
 
   const { data: pendingRequests } = useCollection<CollectionRequest>(requestsQuery);
   const { data: workers } = useCollection<UserProfile>(workersQuery);

@@ -22,24 +22,27 @@ export default function AdminDashboardPage() {
   const { user, loading: userLoading } = useUser();
   const firestore = useFirestore();
 
+  // STRICT GUARD: Ensure root collection queries only run for confirmed Admins
+  const isAdmin = user?.role === 'Admin';
+
   const requestsQuery = useMemoFirebase(() => {
-    if (!firestore || user?.role !== 'Admin') return null;
+    if (!firestore || !isAdmin) return null;
     return collection(firestore, 'wasteRequests');
-  }, [firestore, user?.role]);
+  }, [firestore, isAdmin]);
 
   const complaintsQuery = useMemoFirebase(() => {
-    if (!firestore || user?.role !== 'Admin') return null;
+    if (!firestore || !isAdmin) return null;
     return query(collection(firestore, 'complaints'), orderBy('raisedAt', 'desc'), limit(10));
-  }, [firestore, user?.role]);
+  }, [firestore, isAdmin]);
 
-  const workersQuery = useMemoFirebase(() => {
-    if (!firestore || user?.role !== 'Admin') return null;
+  const usersQuery = useMemoFirebase(() => {
+    if (!firestore || !isAdmin) return null;
     return collection(firestore, 'users');
-  }, [firestore, user?.role]);
+  }, [firestore, isAdmin]);
 
   const { data: requests, loading: requestsLoading } = useCollection<CollectionRequest>(requestsQuery);
   const { data: complaints, loading: complaintsLoading } = useCollection<Complaint>(complaintsQuery);
-  const { data: users, loading: usersLoading } = useCollection<any>(workersQuery);
+  const { data: users, loading: usersLoading } = useCollection<any>(usersQuery);
 
   const workers = useMemo(() => users?.filter(u => u.role === 'Worker') || [], [users]);
 
@@ -60,7 +63,7 @@ export default function AdminDashboardPage() {
     );
   }
 
-  if (!user || user.role !== 'Admin') {
+  if (!user || !isAdmin) {
     return (
       <div className="flex flex-col h-96 items-center justify-center text-muted-foreground gap-4">
         <ShieldAlert className="h-12 w-12 text-destructive opacity-50" />
