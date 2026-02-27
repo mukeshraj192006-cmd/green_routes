@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { IdCard, User, Mail, Lock, Loader2, MapPin, HardHat } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
-import { useAuth, useFirestore } from "@/firebase";
+import { useAuth, useFirestore, useUser } from "@/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 
 export function LoginForm() {
@@ -24,8 +24,18 @@ export function LoginForm() {
   const { toast } = useToast();
   const auth = useAuth();
   const db = useFirestore();
+  const { user: currentUser, loading: userLoading } = useUser();
   const [loading, setLoading] = useState(false);
   const [isRegister, setIsRegister] = useState(false);
+
+  // Auto-redirect if already logged in
+  useEffect(() => {
+    if (!userLoading && currentUser) {
+      if (currentUser.role === 'admin') router.push("/admin/dashboard");
+      else if (currentUser.role === 'worker') router.push("/worker/dashboard");
+      else router.push("/user/dashboard");
+    }
+  }, [currentUser, userLoading, router]);
 
   const handleAuth = async (e: React.FormEvent, role: string) => {
     e.preventDefault();
@@ -41,25 +51,15 @@ export function LoginForm() {
     try {
       if (role === 'worker') {
         const workerRef = doc(db, "users", `worker_${idNo}`);
-        let workerDoc;
-        
-        try {
-          workerDoc = await getDoc(workerRef);
-        } catch (err: any) {
-          if (err.code === 'unavailable' || err.message?.includes('offline')) {
-            throw new Error("Network connection error. Please check your internet and try again.");
-          }
-          throw err;
-        }
+        const workerDoc = await getDoc(workerRef);
 
         if (!workerDoc.exists()) {
-          throw new Error("Worker ID not found. Please ensure the Admin has registered you.");
+          throw new Error("Worker ID not found. Please contact your administrator.");
         }
 
         const workerData = workerDoc.data();
-        
         if (workerData.name.toLowerCase() !== name.toLowerCase()) {
-          throw new Error("The name provided does not match our records for this ID.");
+          throw new Error("Name does not match our records for this ID.");
         }
 
         if (typeof window !== 'undefined') {
@@ -97,19 +97,19 @@ export function LoginForm() {
         if (userDoc.exists()) {
           const userData = userDoc.data();
           if (userData.role !== role) {
-            throw new Error(`Invalid access. This account is registered as a ${userData.role}.`);
+            await auth.signOut();
+            throw new Error(`This account is registered as a ${userData.role}. Please use the correct tab.`);
           }
         }
         toast({ title: "Logged in successfully" });
       }
-
+      
       router.push(role === 'admin' ? "/admin/dashboard" : "/user/dashboard");
     } catch (error: any) {
       let errorMessage = error.message;
-      
       if (error.code === 'auth/invalid-credential') errorMessage = "Invalid email or password.";
       if (error.code === 'auth/email-already-in-use') errorMessage = "This email is already registered.";
-      if (error.code === 'unavailable') errorMessage = "Network unavailable. Please try again later.";
+      if (error.code === 'unavailable') errorMessage = "Database is offline. Please check your internet.";
 
       toast({
         variant: "destructive",
@@ -121,12 +121,14 @@ export function LoginForm() {
     }
   };
 
+  if (userLoading) return null;
+
   return (
     <Card className="z-10 mt-8 w-full max-w-md shadow-2xl bg-background/95 backdrop-blur">
       <CardHeader className="text-center">
         <CardTitle className="font-headline text-3xl">GreenRoutes</CardTitle>
         <CardDescription>
-          {isRegister ? "Create your account" : "Secure access for a cleaner Madurai"}
+          {isRegister ? "Join the green revolution" : "Secure access for a cleaner city"}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -172,9 +174,9 @@ export function LoginForm() {
                     <Input id={`${role}-password`} name="password" type="password" className="pl-10" required />
                   </div>
                 </div>
-                <Button type="submit" className="w-full" disabled={loading}>
+                <Button type="submit" className="w-full h-11" disabled={loading}>
                   {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <User className="mr-2 h-4 w-4" />}
-                  {isRegister ? "Register" : "Login"} as {role === 'admin' ? "Admin" : "User"}
+                  {isRegister ? "Create Account" : "Login"}
                 </Button>
                 <button
                   type="button"
@@ -200,14 +202,14 @@ export function LoginForm() {
                 <Label htmlFor="id-no">Worker ID Number</Label>
                 <div className="relative">
                   <IdCard className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                  <Input id="id-no" name="id-no" placeholder="MG-XXXXX" className="pl-10" required />
+                  <Input id="id-no" name="id-no" placeholder="MG-XXXX" className="pl-10" required />
                 </div>
               </div>
-              <Button type="submit" variant="secondary" className="w-full h-12 text-lg" disabled={loading}>
+              <Button type="submit" variant="secondary" className="w-full h-12 text-lg font-bold" disabled={loading}>
                 {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <HardHat className="mr-2 h-4 w-4" />}
-                Enter Work Dashboard
+                ENTER DASHBOARD
               </Button>
-              <p className="text-center text-xs text-muted-foreground">Internal access for collection staff</p>
+              <p className="text-center text-xs text-muted-foreground">Internal access for collection staff only</p>
             </form>
           </TabsContent>
         </Tabs>

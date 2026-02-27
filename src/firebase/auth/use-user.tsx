@@ -20,8 +20,8 @@ export function useUser() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // 1. Initial check for worker session (SSR Safe)
-    const checkWorkerSession = () => {
+    // 1. Check for custom worker session in localStorage
+    const getWorkerSession = () => {
       if (typeof window === 'undefined') return null;
       const session = localStorage.getItem('worker_session');
       if (session) {
@@ -34,21 +34,12 @@ export function useUser() {
       return null;
     };
 
-    const workerData = checkWorkerSession();
-    if (workerData) {
-      setUser({
-        uid: workerData.uid,
-        displayName: workerData.name,
-        email: null,
-        role: 'worker',
-        workerIdNumber: workerData.workerIdNumber,
-      });
-      setLoading(false);
-    }
+    const workerSession = getWorkerSession();
 
-    // 2. Firebase Auth listener
+    // 2. Listen to standard Firebase Auth
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
+        // Real Firebase Auth user found
         try {
           const userDoc = await getDoc(doc(db, "users", firebaseUser.uid));
           if (userDoc.exists()) {
@@ -59,25 +50,38 @@ export function useUser() {
               email: firebaseUser.email,
               role: userData?.role || 'household',
             });
-            // If real auth exists, clear worker session
+            // Clear worker session if logged in with real account
             localStorage.removeItem('worker_session');
           } else {
-            // Fallback for new users or missing profiles
+            // Fallback for new user creation in progress
             setUser({
               uid: firebaseUser.uid,
-              displayName: firebaseUser.displayName || 'New User',
+              displayName: firebaseUser.displayName || 'User',
               email: firebaseUser.email,
               role: 'household',
             });
           }
         } catch (error) {
-          console.error("Error fetching user profile:", error);
+          // If Firestore is offline/denied, still set the basic user info
+          setUser({
+            uid: firebaseUser.uid,
+            displayName: firebaseUser.displayName || 'User',
+            email: firebaseUser.email,
+            role: 'household',
+          });
         }
+      } else if (workerSession) {
+        // No Firebase Auth, but a local Worker session exists
+        setUser({
+          uid: workerSession.uid,
+          displayName: workerSession.name,
+          email: null,
+          role: 'worker',
+          workerIdNumber: workerSession.workerIdNumber,
+        });
       } else {
-        // Only clear if no worker session exists
-        if (!localStorage.getItem('worker_session')) {
-          setUser(null);
-        }
+        // No authentication found
+        setUser(null);
       }
       setLoading(false);
     });
