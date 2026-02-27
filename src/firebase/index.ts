@@ -1,15 +1,29 @@
 'use client';
 
-import { initializeApp, getApps, FirebaseApp } from 'firebase/app';
-import { getFirestore, Firestore } from 'firebase/firestore';
-import { getAuth, Auth } from 'firebase/auth';
+import { initializeApp, getApps } from 'firebase/app';
+import { initializeFirestore, getFirestore, Firestore } from 'firebase/firestore';
+import { getAuth } from 'firebase/auth';
 import { firebaseConfig } from './config';
 import { useMemo } from 'react';
 
+/**
+ * Initializes Firebase services.
+ * Uses initializeFirestore with long polling to ensure stability in proxied environments.
+ */
 export function initializeFirebase() {
   const apps = getApps();
   const app = apps.length > 0 ? apps[0] : initializeApp(firebaseConfig);
-  const firestore = getFirestore(app);
+  
+  // Use initializeFirestore to enable long polling which helps in cloud IDEs/proxied environments
+  let firestore: Firestore;
+  if (apps.length > 0) {
+    firestore = getFirestore(app);
+  } else {
+    firestore = initializeFirestore(app, {
+      experimentalForceLongPolling: true,
+    });
+  }
+  
   const auth = getAuth(app);
 
   return { app, firestore, auth };

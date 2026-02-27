@@ -25,10 +25,16 @@ export function useDoc<T = DocumentData>(docRef: DocumentReference<T> | null) {
     const unsubscribe = onSnapshot(
       docRef,
       (snapshot: DocumentSnapshot<T>) => {
-        setData(snapshot.exists() ? { ...snapshot.data(), id: snapshot.id } : null);
+        setData(snapshot.exists() ? { ...snapshot.data(), id: snapshot.id } : (null as any));
         setLoading(false);
       },
-      async (error) => {
+      async (error: any) => {
+        // Handle network unavailable errors silently
+        if (error.code === 'unavailable' || error.message?.includes('offline')) {
+          setLoading(false);
+          return;
+        }
+
         const permissionError = new FirestorePermissionError({
           path: docRef.path,
           operation: 'get',

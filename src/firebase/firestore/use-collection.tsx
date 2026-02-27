@@ -32,7 +32,13 @@ export function useCollection<T = DocumentData>(query: Query<T> | null) {
         setData(items);
         setLoading(false);
       },
-      async (error) => {
+      async (error: any) => {
+        // Handle network unavailable errors silently to avoid noise
+        if (error.code === 'unavailable' || error.message?.includes('offline')) {
+          setLoading(false);
+          return;
+        }
+
         const permissionError = new FirestorePermissionError({
           path: (query as any)._query?.path?.toString() || 'unknown',
           operation: 'list',

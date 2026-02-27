@@ -40,9 +40,17 @@ export function LoginForm() {
 
     try {
       if (role === 'worker') {
-        // Direct document lookup for workers using the standardized ID format
         const workerRef = doc(db, "users", `worker_${idNo}`);
-        const workerDoc = await getDoc(workerRef);
+        let workerDoc;
+        
+        try {
+          workerDoc = await getDoc(workerRef);
+        } catch (err: any) {
+          if (err.code === 'unavailable' || err.message?.includes('offline')) {
+            throw new Error("Network connection error. Please check your internet and try again.");
+          }
+          throw err;
+        }
 
         if (!workerDoc.exists()) {
           throw new Error("Worker ID not found. Please ensure the Admin has registered you.");
@@ -50,12 +58,10 @@ export function LoginForm() {
 
         const workerData = workerDoc.data();
         
-        // Basic check to ensure the name provided matches the registered name
         if (workerData.name.toLowerCase() !== name.toLowerCase()) {
           throw new Error("The name provided does not match our records for this ID.");
         }
 
-        // Store session for workers
         if (typeof window !== 'undefined') {
           localStorage.setItem('worker_session', JSON.stringify({
             uid: workerDoc.id,
@@ -99,13 +105,11 @@ export function LoginForm() {
 
       router.push(role === 'admin' ? "/admin/dashboard" : "/user/dashboard");
     } catch (error: any) {
-      console.error("Auth Error:", error);
       let errorMessage = error.message;
       
-      // Map common Firebase errors to user-friendly messages
       if (error.code === 'auth/invalid-credential') errorMessage = "Invalid email or password.";
       if (error.code === 'auth/email-already-in-use') errorMessage = "This email is already registered.";
-      if (error.code === 'permission-denied') errorMessage = "Database access denied. Please try again.";
+      if (error.code === 'unavailable') errorMessage = "Network unavailable. Please try again later.";
 
       toast({
         variant: "destructive",
