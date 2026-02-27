@@ -1,81 +1,484 @@
-
 {
   "entities": {
-    "UserProfile": {
-      "title": "User Profile",
-      "description": "Information about a user, including their role (household, admin, worker).",
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
       "type": "object",
+      "description": "Represents a user of the Madurai GreenRoutes application, including Households, Admins, and Garbage Collectors, with role-specific attributes.",
       "properties": {
-        "uid": { "type": "string" },
-        "name": { "type": "string" },
-        "email": { "type": "string", "format": "email" },
-        "role": { "type": "string", "enum": ["household", "admin", "worker"] },
-        "workerIdNumber": { "type": "string", "description": "Unique ID number for garbage collectors." },
-        "address": { "type": "string" },
-        "location": {
-          "type": "object",
-          "properties": {
-            "latitude": { "type": "number" },
-            "longitude": { "type": "number" }
-          }
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the User entity, corresponding to Firebase Authentication UID."
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "The user's phone number, used for authentication."
+        },
+        "email": {
+          "type": "string",
+          "description": "The user's email address (optional), for communication.",
+          "format": "email"
+        },
+        "role": {
+          "type": "string",
+          "description": "The role of the user within the application (e.g., 'Admin', 'Household', 'Worker')."
+        },
+        "firstName": {
+          "type": "string",
+          "description": "The first name of the user."
+        },
+        "lastName": {
+          "type": "string",
+          "description": "The last name of the user."
+        },
+        "fcmToken": {
+          "type": "string",
+          "description": "Firebase Cloud Messaging token for sending push notifications to the user's device."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the user account was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp of the last update to the user's profile.",
+          "format": "date-time"
+        },
+        "address": {
+          "type": "string",
+          "description": "The physical address of the household user, or the primary address for workers/admins (optional). (Applicable for Role: Household)"
+        },
+        "latitude": {
+          "type": "number",
+          "description": "The latitude coordinate of the user's primary location (e.g., household address or worker's home base). (Applicable for Role: Household, Worker)"
+        },
+        "longitude": {
+          "type": "number",
+          "description": "The longitude coordinate of the user's primary location (e.g., household address or worker's home base). (Applicable for Role: Household, Worker)"
+        },
+        "areaId": {
+          "type": "string",
+          "description": "Reference to the Area entity this user is associated with. (Relationship: Area 1:N User) (Applicable for Role: Household, Worker)"
+        },
+        "rewardPoints": {
+          "type": "number",
+          "description": "Accumulated reward points for household users who segregate waste properly. (Applicable for Role: Household)"
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Flag indicating if the user's account is active."
         }
       },
-      "required": ["uid", "role", "name"]
+      "required": [
+        "id",
+        "phoneNumber",
+        "role",
+        "firstName",
+        "lastName",
+        "fcmToken",
+        "createdAt",
+        "updatedAt",
+        "isActive"
+      ]
     },
-    "CollectionRequest": {
-      "title": "Collection Request",
-      "description": "A request for waste collection from a household.",
+    "WasteRequest": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "WasteRequest",
       "type": "object",
+      "description": "Represents a request made by a household user for garbage collection.",
       "properties": {
-        "id": { "type": "string" },
-        "userId": { "type": "string" },
-        "userName": { "type": "string" },
-        "address": { "type": "string" },
-        "wasteType": { "type": "string", "enum": ["Wet Waste", "Dry Waste", "Plastic", "Medical", "Other"] },
-        "status": { "type": "string", "enum": ["Pending", "Assigned", "Collected", "Rejected"] },
-        "workerId": { "type": "string" },
-        "timestamp": { "type": "string", "format": "date-time" },
-        "location": {
-          "type": "object",
-          "properties": {
-            "latitude": { "type": "number" },
-            "longitude": { "type": "number" }
-          }
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the WasteRequest entity."
         },
-        "rejectionReason": { "type": "string" }
+        "householdUserId": {
+          "type": "string",
+          "description": "Reference to the User entity (Household role) who made this request. (Relationship: User 1:N WasteRequest)"
+        },
+        "requestLocationLatitude": {
+          "type": "number",
+          "description": "Latitude coordinate of the location where garbage needs to be collected."
+        },
+        "requestLocationLongitude": {
+          "type": "number",
+          "description": "Longitude coordinate of the location where garbage needs to be collected."
+        },
+        "requestLocationAddress": {
+          "type": "string",
+          "description": "Human-readable address of the collection location."
+        },
+        "wasteType": {
+          "type": "string",
+          "description": "Type of waste to be collected (e.g., 'Wet Waste', 'Dry Waste', 'Plastic', 'Medical')."
+        },
+        "status": {
+          "type": "string",
+          "description": "Current status of the collection request (e.g., 'Pending', 'Assigned', 'Collected', 'Rejected')."
+        },
+        "assignedWorkerId": {
+          "type": "string",
+          "description": "Reference to the User entity (Worker role) assigned to this request. (Relationship: User 1:N WasteRequest)"
+        },
+        "requestedAt": {
+          "type": "string",
+          "description": "Timestamp when the request was made by the household user.",
+          "format": "date-time"
+        },
+        "scheduledCollectionDate": {
+          "type": "string",
+          "description": "The date on which the collection is scheduled.",
+          "format": "date"
+        },
+        "collectedAt": {
+          "type": "string",
+          "description": "Timestamp when the garbage was actually collected by the worker.",
+          "format": "date-time"
+        },
+        "photoProofUrl": {
+          "type": "string",
+          "description": "URL to the photo proof uploaded by the worker after collection (optional).",
+          "format": "uri"
+        },
+        "rejectionReason": {
+          "type": "string",
+          "description": "Reason for rejecting the collection request, if applicable."
+        },
+        "workerNotes": {
+          "type": "string",
+          "description": "Notes from the garbage collector regarding the request (e.g., 'Garbage not kept outside')."
+        },
+        "isComplaintRaised": {
+          "type": "boolean",
+          "description": "Flag indicating if a complaint has been raised against this request."
+        },
+        "complaintId": {
+          "type": "string",
+          "description": "Reference to the Complaint entity if a complaint was raised against this request (optional). (Relationship: WasteRequest 1:1 Complaint)"
+        },
+        "adminNotes": {
+          "type": "string",
+          "description": "Notes added by an administrator regarding the request."
+        },
+        "areaId": {
+          "type": "string",
+          "description": "Reference to the Area entity where this request belongs. (Relationship: Area 1:N WasteRequest)"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the request was initially recorded in the system.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp of the last update to the request status or details.",
+          "format": "date-time"
+        }
       },
-      "required": ["userId", "wasteType", "status", "timestamp"]
+      "required": [
+        "id",
+        "householdUserId",
+        "requestLocationLatitude",
+        "requestLocationLongitude",
+        "requestLocationAddress",
+        "wasteType",
+        "status",
+        "requestedAt",
+        "scheduledCollectionDate",
+        "areaId",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "Complaint": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Complaint",
-      "description": "A complaint filed by a household user.",
       "type": "object",
+      "description": "Represents a complaint raised by a household user regarding a waste collection service.",
       "properties": {
-        "id": { "type": "string" },
-        "userId": { "type": "string" },
-        "requestId": { "type": "string" },
-        "description": { "type": "string" },
-        "timestamp": { "type": "string", "format": "date-time" },
-        "status": { "type": "string", "enum": ["Pending", "Resolved"] }
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Complaint entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the User entity (Household role) who raised the complaint. (Relationship: User 1:N Complaint)"
+        },
+        "requestId": {
+          "type": "string",
+          "description": "Reference to the WasteRequest entity that this complaint is related to. (Relationship: WasteRequest 1:1 Complaint)"
+        },
+        "workerId": {
+          "type": "string",
+          "description": "Reference to the User entity (Worker role) if the complaint is specifically about a worker's performance. (Relationship: User 1:N Complaint)"
+        },
+        "subject": {
+          "type": "string",
+          "description": "A brief subject or title for the complaint."
+        },
+        "description": {
+          "type": "string",
+          "description": "Detailed description of the complaint."
+        },
+        "status": {
+          "type": "string",
+          "description": "Current status of the complaint (e.g., 'Open', 'In Progress', 'Resolved', 'Rejected')."
+        },
+        "adminResponse": {
+          "type": "string",
+          "description": "The response or action taken by an administrator for this complaint."
+        },
+        "raisedAt": {
+          "type": "string",
+          "description": "Timestamp when the complaint was raised.",
+          "format": "date-time"
+        },
+        "resolvedAt": {
+          "type": "string",
+          "description": "Timestamp when the complaint was resolved (optional).",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the complaint was initially recorded in the system.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp of the last update to the complaint status or details.",
+          "format": "date-time"
+        }
       },
-      "required": ["userId", "description", "status", "timestamp"]
+      "required": [
+        "id",
+        "userId",
+        "requestId",
+        "subject",
+        "description",
+        "status",
+        "raisedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Area": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Area",
+      "type": "object",
+      "description": "Defines a geographic area within Madurai city, used for task assignment and management.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Area entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the area (e.g., 'Anna Nagar', 'Zone 1')."
+        },
+        "description": {
+          "type": "string",
+          "description": "A brief description of the area."
+        },
+        "boundaryGeoPoints": {
+          "type": "array",
+          "description": "An array of geographic coordinates (latitude, longitude) defining the polygon boundary of the area. Each item is an object with latitude and longitude.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "collectionStartTime": {
+          "type": "string",
+          "description": "The start time for garbage collection in this area (e.g., '06:00').",
+          "format": "time"
+        },
+        "collectionEndTime": {
+          "type": "string",
+          "description": "The end time for garbage collection in this area (e.g., '09:00').",
+          "format": "time"
+        },
+        "dailyRequestCutoffTime": {
+          "type": "string",
+          "description": "The daily cutoff time for household users to submit collection requests for the next day (e.g., '17:00').",
+          "format": "time"
+        },
+        "managerAdminId": {
+          "type": "string",
+          "description": "Reference to the User entity (Admin role) responsible for managing this area. (Relationship: User 1:N Area)"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the area definition was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp of the last update to the area definition.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "boundaryGeoPoints",
+        "collectionStartTime",
+        "collectionEndTime",
+        "dailyRequestCutoffTime",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkerDailySummary": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "WorkerDailySummary",
+      "type": "object",
+      "description": "Aggregated daily performance metrics for a garbage collector, used for leaderboards and performance reports.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the WorkerDailySummary (e.g., combination of workerId and date)."
+        },
+        "workerId": {
+          "type": "string",
+          "description": "Reference to the User entity (Worker role) this summary belongs to. (Relationship: User 1:N WorkerDailySummary)"
+        },
+        "date": {
+          "type": "string",
+          "description": "The date for which this summary is recorded.",
+          "format": "date"
+        },
+        "assignedRequests": {
+          "type": "number",
+          "description": "Total number of collection requests assigned to the worker for the day."
+        },
+        "completedRequests": {
+          "type": "number",
+          "description": "Number of collection requests successfully completed by the worker for the day."
+        },
+        "notAvailableRequests": {
+          "type": "number",
+          "description": "Number of requests marked as 'Not Available' by the worker for the day."
+        },
+        "totalDistanceKm": {
+          "type": "number",
+          "description": "Total estimated distance covered by the worker during collections for the day in kilometers."
+        },
+        "performanceScore": {
+          "type": "number",
+          "description": "A calculated score representing the worker's performance for the day (e.g., based on completion rate, complaints)."
+        },
+        "areaId": {
+          "type": "string",
+          "description": "Reference to the Area entity where the worker performed tasks. (Relationship: Area 1:N WorkerDailySummary)"
+        },
+        "lastUpdated": {
+          "type": "string",
+          "description": "Timestamp of the last update to this daily summary.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "workerId",
+        "date",
+        "assignedRequests",
+        "completedRequests",
+        "notAvailableRequests",
+        "performanceScore",
+        "areaId",
+        "lastUpdated"
+      ]
     }
   },
   "auth": {
-    "providers": ["password"]
+    "providers": [
+      "password",
+      "anonymous"
+    ]
   },
   "firestore": {
-    "/users/{userId}": {
-      "schema": "UserProfile",
-      "description": "Store user profiles."
-    },
-    "/requests/{requestId}": {
-      "schema": "CollectionRequest",
-      "description": "Store waste collection requests."
-    },
-    "/complaints/{complaintId}": {
-      "schema": "Complaint",
-      "description": "Store user complaints."
-    }
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profiles (Household, Worker, Admin). Each user document is owned by the authenticated user matching {userId}. Includes denormalized 'role' for authorization checks and 'areaId' for linking to areas.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique ID of the user, corresponding to Firebase Authentication UID."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/areas/{areaId}",
+        "definition": {
+          "entityName": "Area",
+          "schema": {
+            "$ref": "#/backend/entities/Area"
+          },
+          "description": "Defines geographic areas with collection timings and administrative details. Primarily managed by Admins. Users (Household/Worker) can read their associated area details.",
+          "params": [
+            {
+              "name": "areaId",
+              "description": "The unique ID of the geographic area."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/wasteRequests/{wasteRequestId}",
+        "definition": {
+          "entityName": "WasteRequest",
+          "schema": {
+            "$ref": "#/backend/entities/WasteRequest"
+          },
+          "description": "Stores all waste collection requests made by household users. Includes denormalized 'householdUserId', 'assignedWorkerId' (if assigned), and 'areaId' for authorization independence and efficient querying across roles. The 'status' field facilitates state management for tracking requests.",
+          "params": [
+            {
+              "name": "wasteRequestId",
+              "description": "The unique ID of the waste collection request."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/complaints/{complaintId}",
+        "definition": {
+          "entityName": "Complaint",
+          "schema": {
+            "$ref": "#/backend/entities/Complaint"
+          },
+          "description": "Stores complaints raised by household users. Includes denormalized 'userId' (household who raised it), 'requestId' (related waste request), and 'workerId' (if the complaint is about a worker) for authorization independence and easy querying by relevant parties.",
+          "params": [
+            {
+              "name": "complaintId",
+              "description": "The unique ID of the complaint."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/workerDailySummaries/{summaryId}",
+        "definition": {
+          "entityName": "WorkerDailySummary",
+          "schema": {
+            "$ref": "#/backend/entities/WorkerDailySummary"
+          },
+          "description": "Stores daily performance summaries for garbage collectors. Includes denormalized 'workerId' and 'areaId' for authorization independence and efficient querying for performance reports and leaderboards by admins, and for workers to view their own summaries.",
+          "params": [
+            {
+              "name": "summaryId",
+              "description": "The unique ID for the worker's daily summary (e.g., a combination of workerId and date)."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore data structure is designed to adhere strictly to the core design principles and mandates, prioritizing Authorization Independence, Structural Segregation, and consistent Access Modeling to ensure security, scalability, and debuggability. The primary goal is to resolve 'database access denied' errors by enabling simple and robust security rules, eliminating the need for `get()` calls.\n\n**Authorization Independence:** This is achieved by systematically denormalizing authorization-critical fields into every document. For instance:\n*   In the `/users/{userId}` collection, the `id` field explicitly matches `request.auth.uid`, and the `role` field is stored directly, allowing immediate role-based access checks without external lookups.\n*   For `/wasteRequests/{wasteRequestId}`, the `householdUserId`, `assignedWorkerId`, and `areaId` are all present within each document. This means a household user can verify `request.auth.uid == resource.data.householdUserId`, a worker can verify `request.auth.uid == resource.data.assignedWorkerId`, and an admin can use `areaId` for scoped queries, all without requiring `get()` calls to parent documents or related collections.\n*   Similarly, `/complaints/{complaintId}` documents include `userId` (raiser), `requestId` (related request), and `workerId` (if applicable), making authorization checks self-contained.\n*   `/workerDailySummaries/{summaryId}` documents contain `workerId` and `areaId`, allowing workers to access their own summaries and admins to access by area without further lookups.\nThis denormalization directly enables atomic operations (transactions/batches) and vastly simplifies security rules, making them explicit and easier to debug, thus fixing common 'access denied' issues.\n\n**QAPs (Rules are not Filters):** The chosen structure directly supports secure and efficient `list` operations for all roles:\n*   **Households:** Can query `/wasteRequests` using `where('householdUserId', '==', request.auth.uid)` to see their own requests. Similarly, they can query `/complaints` using `where('userId', '==', request.auth.uid)`. Rules will enforce that only documents matching the authenticated user's ID are returned.\n*   **Workers:** Can query `/wasteRequests` using `where('assignedWorkerId', '==', request.auth.uid)` to view their assigned tasks. They can also query `/workerDailySummaries` using `where('workerId', '==', request.auth.uid)`. Rules will strictly ensure workers only see their assigned or owned data.\n*   **Admins:** Have broad read/write access to all collections (e.g., `/users`, `/wasteRequests`, `/complaints`, `/areas`, `/workerDailySummaries`). They can filter by `areaId`, `status`, or other relevant fields efficiently without security rules needing to filter out unauthorized data. The `areaId` denormalization in `WasteRequest` and `WorkerDailySummary` allows admins to query by area without costly cross-collection `get()` operations in rules.\n\n**Structural Segregation & Access Modeling:**\n*   **`/users/{userId}`:** Houses all user profiles. Access is primarily `request.auth.uid == userId` for the user's own profile, and full access for Admins. Roles are explicitly stored in the `User` document.\n*   **`/areas/{areaId}`:** A top-level collection for administrative data, primarily managed by Admins. Users (Household/Worker) can read their associated area details.\n*   **`/wasteRequests/{wasteRequestId}` & `/complaints/{complaintId}`:** These are top-level collections because they involve multiple stakeholders (Household, Worker, Admin) and require extensive querying across different `userId` fields. Placing them at the top level allows for flexible, multi-criteria queries (e.g., by `householdUserId`, `assignedWorkerId`, `areaId`) that satisfy the QAPs for all roles, while the denormalized IDs ensure authorization independence.\n*   **`/workerDailySummaries/{summaryId}`:** A top-level collection to support global querying for performance reports and leaderboards by Admins, while `workerId` ensures individual workers can access their own data securely.\n\nThis structure ensures a secure, scalable, and easily debuggable Firestore, directly addressing the common problem of 'database access denied' by providing explicit and self-contained authorization contexts for every document."
   }
 }

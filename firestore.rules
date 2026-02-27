@@ -1,0 +1,134 @@
+/**
+ * Madurai GreenRoutes Security Rules
+ *
+ * Core Philosophy:
+ * This ruleset implements a multi-stakeholder authorization model (Households, Workers, Admins)
+ * focused on "Authorization Independence." By denormalizing ownership IDs (householdUserId, 
+ * assignedWorkerId, workerId) and roles directly onto documents, the rules perform fast, 
+ * self-contained permission checks without relying on complex, nested lookups.
+ *
+ * Data Structure:
+ * - /users/{userId}: User profiles with role-based access.
+ * - /areas/{areaId}: Administrative geographic definitions.
+ * - /wasteRequests/{id}: Central collection for collection tasks, accessible by the 
+ *   initiating household, the assigned worker, and admins.
+ * - /complaints/{id}: Feedback mechanism linked to specific users and requests.
+ * - /workerDailySummaries/{id}: Performance metrics for workers.
+ *
+ * Key Security Decisions:
+ * 1. Ownership Enforcement: Users (Households/Workers) are strictly limited to data 
+ *    where their UID is present in a denormalized field.
+ * 2. Admin Oversight: Users with the 'Admin' role are granted broad access to facilitate 
+ *    management and conflict resolution.
+ * 3. Relational Integrity: On creation of requests and complaints, the rules force 
+ *    the 'userId' or 'householdUserId' to match the authenticated user's UID.
+ * 4. Immutability: Critical relationship fields are protected from modification during 
+ *    updates to prevent ownership hijacking.
+ */
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --- HELPER FUNCTIONS ---
+
+    /** @description Checks if the request comes from an authenticated user. */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /** @description Checks if the provided UID matches the authenticated user. */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /** @description Checks ownership for an existing document (used in update/delete). */
+    function isExistingOwner(userId) {
+      return resource != null && isOwner(userId);
+    }
+
+    /** @description Retrieves the role of the currently authenticated user. */
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    /** @description Checks if the authenticated user has the 'Admin' role. */
+    function isAdmin() {
+      return isSignedIn() && getUserRole() == 'Admin';
+    }
+
+    /** @description Checks if a field remains unchanged during an update. */
+    function isUnchanged(field) {
+      return request.resource.data[field] == resource.data[field];
+    }
+
+    // --- COLLECTION RULES ---
+
+    /**
+     * @description User profile management. Users can manage their own data; Admins can manage all.
+     * @path /users/{userId}
+     * @allow (create) if user is creating their own profile.
+     * @deny (list) if a non-admin attempts to list all users.
+     * @principle Self-creation and owner-based access.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(userId);
+      allow update: if isExistingOwner(userId) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    /**
+     * @description Geographic area definitions. Read-only for households/workers; Admin-managed.
+     * @path /areas/{areaId}
+     * @allow (get) if any authenticated user views area details.
+     * @deny (create) if a non-admin attempts to define a new area.
+     * @principle Administrative control with public read access for app utility.
+     */
+    match /areas/{areaId} {
+      allow get, list: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    /**
+     * @description Waste collection requests. Shared access between households, workers, and admins.
+     * @path /wasteRequests/{wasteRequestId}
+     * @allow (create) if householdUserId matches auth.uid.
+     * @deny (update) if householdUserId is changed after creation.
+     * @principle Multi-stakeholder shared access via denormalized IDs.
+     */
+    match /wasteRequests/{wasteRequestId} {
+      allow get, list: if isSignedIn() && (resource.data.householdUserId == request.auth.uid || resource.data.assignedWorkerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && request.resource.data.householdUserId == request.auth.uid;
+      allow update: if resource != null && (isOwner(resource.data.householdUserId) || isOwner(resource.data.assignedWorkerId) || isAdmin()) && isUnchanged('householdUserId');
+      allow delete: if isAdmin();
+    }
+
+    /**
+     * @description Household complaints. Visible to the raiser, the mentioned worker, and admins.
+     * @path /complaints/{complaintId}
+     * @allow (create) if raiser userId matches auth.uid.
+     * @deny (update) if raiser userId is modified.
+     * @principle Ensures complaints cannot be spoofed or re-assigned.
+     */
+    match /complaints/{complaintId} {
+      allow get, list: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.workerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if resource != null && (isOwner(resource.data.userId) || isAdmin()) && isUnchanged('userId');
+      allow delete: if isAdmin();
+    }
+
+    /**
+     * @description Daily performance metrics for workers.
+     * @path /workerDailySummaries/{summaryId}
+     * @allow (get) if the worker views their own summary or requester is an admin.
+     * @deny (create) if a worker tries to manually create their own performance report.
+     * @principle Restricts metric visibility and ensures data integrity through admin-only writes.
+     */
+    match /workerDailySummaries/{summaryId} {
+      allow get, list: if isSignedIn() && (resource.data.workerId == request.auth.uid || isAdmin());
+      allow create, update, delete: if isAdmin();
+    }
+  }
+}
