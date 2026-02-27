@@ -9,7 +9,7 @@ export type UserSession = {
   uid: string;
   displayName: string | null;
   email: string | null;
-  role: 'household' | 'admin' | 'worker';
+  role: 'Household' | 'Admin' | 'Worker';
   workerIdNumber?: string;
 };
 
@@ -48,7 +48,7 @@ export function useUser() {
               uid: firebaseUser.uid,
               displayName: firebaseUser.displayName || userData?.name || 'User',
               email: firebaseUser.email,
-              role: userData?.role || 'household',
+              role: userData?.role || 'Household',
             });
             // Clear worker session if logged in with real account
             localStorage.removeItem('worker_session');
@@ -58,7 +58,7 @@ export function useUser() {
               uid: firebaseUser.uid,
               displayName: firebaseUser.displayName || 'User',
               email: firebaseUser.email,
-              role: 'household',
+              role: 'Household',
             });
           }
         } catch (error) {
@@ -67,7 +67,7 @@ export function useUser() {
             uid: firebaseUser.uid,
             displayName: firebaseUser.displayName || 'User',
             email: firebaseUser.email,
-            role: 'household',
+            role: 'Household',
           });
         }
       } else if (workerSession) {
@@ -76,7 +76,7 @@ export function useUser() {
           uid: workerSession.uid,
           displayName: workerSession.name,
           email: null,
-          role: 'worker',
+          role: 'Worker',
           workerIdNumber: workerSession.workerIdNumber,
         });
       } else {

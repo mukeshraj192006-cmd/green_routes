@@ -31,13 +31,13 @@ export function LoginForm() {
   // Auto-redirect if already logged in
   useEffect(() => {
     if (!userLoading && currentUser) {
-      if (currentUser.role === 'admin') router.push("/admin/dashboard");
-      else if (currentUser.role === 'worker') router.push("/worker/dashboard");
+      if (currentUser.role === 'Admin') router.push("/admin/dashboard");
+      else if (currentUser.role === 'Worker') router.push("/worker/dashboard");
       else router.push("/user/dashboard");
     }
   }, [currentUser, userLoading, router]);
 
-  const handleAuth = async (e: React.FormEvent, role: string) => {
+  const handleAuth = async (e: React.FormEvent, role: 'Household' | 'Admin') => {
     e.preventDefault();
     setLoading(true);
 
@@ -49,33 +49,6 @@ export function LoginForm() {
     const idNo = (formData.get("id-no") as string)?.trim();
 
     try {
-      if (role === 'worker') {
-        const workerRef = doc(db, "users", `worker_${idNo}`);
-        const workerDoc = await getDoc(workerRef);
-
-        if (!workerDoc.exists()) {
-          throw new Error("Worker ID not found. Please contact your administrator.");
-        }
-
-        const workerData = workerDoc.data();
-        if (workerData.name.toLowerCase() !== name.toLowerCase()) {
-          throw new Error("Name does not match our records for this ID.");
-        }
-
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('worker_session', JSON.stringify({
-            uid: workerDoc.id,
-            name: workerData.name,
-            workerIdNumber: workerData.workerIdNumber,
-            role: 'worker'
-          }));
-        }
-
-        toast({ title: "Namaste, " + workerData.name });
-        router.push("/worker/dashboard");
-        return;
-      }
-
       if (isRegister) {
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
         await updateProfile(userCredential.user, { displayName: name });
@@ -87,6 +60,8 @@ export function LoginForm() {
           role,
           address: address || "",
           createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          isActive: true
         });
 
         toast({ title: "Account created successfully!" });
@@ -104,7 +79,7 @@ export function LoginForm() {
         toast({ title: "Logged in successfully" });
       }
       
-      router.push(role === 'admin' ? "/admin/dashboard" : "/user/dashboard");
+      router.push(role === 'Admin' ? "/admin/dashboard" : "/user/dashboard");
     } catch (error: any) {
       let errorMessage = error.message;
       if (error.code === 'auth/invalid-credential') errorMessage = "Invalid email or password.";
@@ -115,6 +90,49 @@ export function LoginForm() {
         variant: "destructive",
         title: "Authentication Error",
         description: errorMessage,
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleWorkerLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+
+    const formData = new FormData(e.currentTarget as HTMLFormElement);
+    const name = (formData.get("name") as string)?.trim();
+    const idNo = (formData.get("id-no") as string)?.trim();
+
+    try {
+      const workerRef = doc(db, "users", `worker_${idNo}`);
+      const workerDoc = await getDoc(workerRef);
+
+      if (!workerDoc.exists()) {
+        throw new Error("Worker ID not found. Please contact your administrator.");
+      }
+
+      const workerData = workerDoc.data();
+      if (workerData.name.toLowerCase() !== name.toLowerCase()) {
+        throw new Error("Name does not match our records for this ID.");
+      }
+
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('worker_session', JSON.stringify({
+          uid: workerDoc.id,
+          name: workerData.name,
+          workerIdNumber: workerData.workerIdNumber,
+          role: 'Worker'
+        }));
+      }
+
+      toast({ title: "Namaste, " + workerData.name });
+      router.push("/worker/dashboard");
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Worker Login Error",
+        description: error.message,
       });
     } finally {
       setLoading(false);
@@ -139,58 +157,95 @@ export function LoginForm() {
             <TabsTrigger value="admin">Admin</TabsTrigger>
           </TabsList>
 
-          {(['household', 'admin'] as const).map((role) => (
-            <TabsContent key={role} value={role}>
-              <form onSubmit={(e) => handleAuth(e, role)} className="space-y-4">
-                {isRegister && (
-                  <div className="space-y-2">
-                    <Label htmlFor={`${role}-name`}>Full Name</Label>
-                    <div className="relative">
-                      <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                      <Input id={`${role}-name`} name="name" placeholder="John Doe" className="pl-10" required />
-                    </div>
-                  </div>
-                )}
+          <TabsContent value="household">
+            <form onSubmit={(e) => handleAuth(e, 'Household')} className="space-y-4">
+              {isRegister && (
                 <div className="space-y-2">
-                  <Label htmlFor={`${role}-email`}>Email Address</Label>
+                  <Label htmlFor="household-name">Full Name</Label>
                   <div className="relative">
-                    <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                    <Input id={`${role}-email`} name="email" type="email" placeholder="name@example.com" className="pl-10" required />
+                    <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                    <Input id="household-name" name="name" placeholder="John Doe" className="pl-10" required />
                   </div>
                 </div>
-                {isRegister && role === 'household' && (
-                  <div className="space-y-2">
-                    <Label htmlFor={`${role}-address`}>Street Address</Label>
-                    <div className="relative">
-                      <MapPin className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                      <Input id={`${role}-address`} name="address" placeholder="123 Anna Nagar" className="pl-10" required />
-                    </div>
-                  </div>
-                )}
+              )}
+              <div className="space-y-2">
+                <Label htmlFor="household-email">Email Address</Label>
+                <div className="relative">
+                  <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Input id="household-email" name="email" type="email" placeholder="name@example.com" className="pl-10" required />
+                </div>
+              </div>
+              {isRegister && (
                 <div className="space-y-2">
-                  <Label htmlFor={`${role}-password`}>Password</Label>
+                  <Label htmlFor="household-address">Street Address</Label>
                   <div className="relative">
-                    <Lock className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                    <Input id={`${role}-password`} name="password" type="password" className="pl-10" required />
+                    <MapPin className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                    <Input id="household-address" name="address" placeholder="123 Anna Nagar" className="pl-10" required />
                   </div>
                 </div>
-                <Button type="submit" className="w-full h-11" disabled={loading}>
-                  {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <User className="mr-2 h-4 w-4" />}
-                  {isRegister ? "Create Account" : "Login"}
-                </Button>
-                <button
-                  type="button"
-                  onClick={() => setIsRegister(!isRegister)}
-                  className="w-full text-center text-sm text-primary hover:underline"
-                >
-                  {isRegister ? "Already have an account? Login" : "Don't have an account? Register"}
-                </button>
-              </form>
-            </TabsContent>
-          ))}
+              )}
+              <div className="space-y-2">
+                <Label htmlFor="household-password">Password</Label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Input id="household-password" name="password" type="password" className="pl-10" required />
+                </div>
+              </div>
+              <Button type="submit" className="w-full h-11" disabled={loading}>
+                {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <User className="mr-2 h-4 w-4" />}
+                {isRegister ? "Create Account" : "Login"}
+              </Button>
+              <button
+                type="button"
+                onClick={() => setIsRegister(!isRegister)}
+                className="w-full text-center text-sm text-primary hover:underline"
+              >
+                {isRegister ? "Already have an account? Login" : "Don't have an account? Register"}
+              </button>
+            </form>
+          </TabsContent>
+
+          <TabsContent value="admin">
+            <form onSubmit={(e) => handleAuth(e, 'Admin')} className="space-y-4">
+              {isRegister && (
+                <div className="space-y-2">
+                  <Label htmlFor="admin-name">Admin Name</Label>
+                  <div className="relative">
+                    <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                    <Input id="admin-name" name="name" placeholder="Admin Name" className="pl-10" required />
+                  </div>
+                </div>
+              )}
+              <div className="space-y-2">
+                <Label htmlFor="admin-email">Email Address</Label>
+                <div className="relative">
+                  <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Input id="admin-email" name="email" type="email" placeholder="admin@greenroutes.com" className="pl-10" required />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="admin-password">Password</Label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Input id="admin-password" name="password" type="password" className="pl-10" required />
+                </div>
+              </div>
+              <Button type="submit" className="w-full h-11" disabled={loading}>
+                {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <User className="mr-2 h-4 w-4" />}
+                {isRegister ? "Register Admin" : "Admin Login"}
+              </Button>
+              <button
+                type="button"
+                onClick={() => setIsRegister(!isRegister)}
+                className="w-full text-center text-sm text-primary hover:underline"
+              >
+                {isRegister ? "Already have an account? Login" : "Don't have an admin account? Register"}
+              </button>
+            </form>
+          </TabsContent>
 
           <TabsContent value="worker">
-            <form onSubmit={(e) => handleAuth(e, 'worker')} className="space-y-4">
+            <form onSubmit={handleWorkerLogin} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="worker-name-login">Full Name</Label>
                 <div className="relative">

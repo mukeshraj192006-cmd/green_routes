@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from 'react';
@@ -45,8 +44,10 @@ export function AddWorkerDialog({ open, onOpenChange }: AddWorkerDialogProps) {
         name,
         workerIdNumber: workerId,
         address: area, // Store assigned area in address field for consistency
-        role: "worker",
+        role: "Worker",
         createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        isActive: true
       });
 
       toast({ title: "Worker added successfully!" });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import {
   Card,
   CardContent,
@@ -28,8 +28,8 @@ export function RouteOptimizerCard() {
   const [error, setError] = useState<string | null>(null);
   const firestore = useFirestore();
 
-  const requestsQuery = useMemoFirebase(() => query(collection(firestore, 'requests'), where('status', '==', 'Pending')), [firestore]);
-  const workersQuery = useMemoFirebase(() => query(collection(firestore, 'users'), where('role', '==', 'worker')), [firestore]);
+  const requestsQuery = useMemoFirebase(() => query(collection(firestore, 'wasteRequests'), where('status', '==', 'Pending')), [firestore]);
+  const workersQuery = useMemoFirebase(() => query(collection(firestore, 'users'), where('role', 'in', ['Worker', 'worker'])), [firestore]);
 
   const { data: pendingRequests } = useCollection<CollectionRequest>(requestsQuery);
   const { data: workers } = useCollection<UserProfile>(workersQuery);

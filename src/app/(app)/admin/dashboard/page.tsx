@@ -6,7 +6,7 @@ import { ComplaintsTable } from '@/components/admin/complaints-table';
 import { WorkerMap } from '@/components/admin/worker-map';
 import { PerformanceChart } from '@/components/admin/performance-chart';
 import { RouteOptimizerCard } from '@/components/admin/route-optimizer-card';
-import { useCollection, useFirestore } from '@/firebase';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, limit } from 'firebase/firestore';
 import { CollectionRequest, Complaint } from '@/lib/types';
 import {
@@ -20,15 +20,15 @@ import {
 export default function AdminDashboardPage() {
   const firestore = useFirestore();
 
-  const requestsQuery = useMemo(() => collection(firestore, 'wasteRequests'), [firestore]);
-  const complaintsQuery = useMemo(() => query(collection(firestore, 'complaints'), orderBy('raisedAt', 'desc'), limit(10)), [firestore]);
-  const workersQuery = useMemo(() => collection(firestore, 'users'), [firestore]);
+  const requestsQuery = useMemoFirebase(() => collection(firestore, 'wasteRequests'), [firestore]);
+  const complaintsQuery = useMemoFirebase(() => query(collection(firestore, 'complaints'), orderBy('raisedAt', 'desc'), limit(10)), [firestore]);
+  const workersQuery = useMemoFirebase(() => collection(firestore, 'users'), [firestore]);
 
   const { data: requests, loading: requestsLoading } = useCollection<CollectionRequest>(requestsQuery);
   const { data: complaints, loading: complaintsLoading } = useCollection<Complaint>(complaintsQuery);
   const { data: users, loading: usersLoading } = useCollection<any>(workersQuery);
 
-  const workers = useMemo(() => users?.filter(u => u.role === 'worker') || [], [users]);
+  const workers = useMemo(() => users?.filter(u => u.role === 'Worker' || u.role === 'worker') || [], [users]);
 
   const stats = useMemo(() => {
     if (!requests) return { total: 0, completed: 0, pending: 0 };
