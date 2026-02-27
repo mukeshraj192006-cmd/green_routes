@@ -1,4 +1,6 @@
 'use client';
+
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -18,7 +20,10 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
-import { MapPin, Trash2 } from 'lucide-react';
+import { MapPin, Trash2, Loader2 } from 'lucide-react';
+import { useUser, useFirestore } from '@/firebase';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
 import type { WasteType } from '@/lib/types';
 
 const wasteTypes: WasteType[] = [
@@ -30,8 +35,44 @@ const wasteTypes: WasteType[] = [
 ];
 
 export function NewRequestDialog({ children }: { children: React.ReactNode }) {
+  const { user } = useUser();
+  const firestore = useFirestore();
+  const { toast } = useToast();
+  const [wasteType, setWasteType] = useState<WasteType>('Wet Waste');
+  const [loading, setLoading] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  const handleSubmit = async () => {
+    if (!firestore || !user) return;
+    setLoading(true);
+    try {
+      await addDoc(collection(firestore, 'requests'), {
+        userId: user.uid,
+        userName: user.displayName || 'User',
+        address: '123 Anna Nagar, Madurai', // Simulated from profile/GPS
+        wasteType,
+        status: 'Pending',
+        timestamp: new Date().toISOString(),
+        location: { latitude: 9.932, longitude: 78.12 }, // Simulated GPS
+      });
+      toast({
+        title: "Request Submitted",
+        description: "A collector will be assigned shortly.",
+      });
+      setOpen(false);
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Submission Error",
+        description: "Could not submit your request. Please try again.",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
@@ -47,7 +88,7 @@ export function NewRequestDialog({ children }: { children: React.ReactNode }) {
             <Label htmlFor="waste-type" className="text-right">
               <Trash2 className="inline-block h-4 w-4" />
             </Label>
-            <Select>
+            <Select onValueChange={(v) => setWasteType(v as WasteType)} defaultValue={wasteType}>
               <SelectTrigger id="waste-type" className="col-span-3">
                 <SelectValue placeholder="Select waste type" />
               </SelectTrigger>
@@ -73,12 +114,13 @@ export function NewRequestDialog({ children }: { children: React.ReactNode }) {
           </div>
         </div>
         <DialogFooter>
-          <DialogClose asChild>
-            <Button type="button" variant="secondary">
-              Cancel
-            </Button>
-          </DialogClose>
-          <Button type="submit">Submit Request</Button>
+          <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
+            Cancel
+          </Button>
+          <Button onClick={handleSubmit} disabled={loading}>
+            {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            Submit Request
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

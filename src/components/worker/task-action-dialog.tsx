@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from 'react';
@@ -15,24 +14,53 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import { Camera, CheckCircle2, AlertTriangle, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { doc, updateDoc } from 'firebase/firestore';
+import { useFirestore } from '@/firebase';
 
 export function TaskActionDialog({ task, isOpen, onClose }: { task: any, isOpen: boolean, onClose: () => void }) {
   const [step, setStep] = useState<'options' | 'collecting' | 'problems'>('options');
   const [loading, setLoading] = useState(false);
+  const [rejectionReason, setRejectionReason] = useState('not-available');
+  const firestore = useFirestore();
   const { toast } = useToast();
 
-  const handleFinish = (type: string) => {
+  const handleFinish = async (type: string) => {
+    if (!firestore) return;
     setLoading(true);
-    // Simulate API call
-    setTimeout(() => {
-      setLoading(false);
-      toast({
-        title: type === 'success' ? "Job Finished!" : "Report Filed",
-        description: type === 'success' ? "Moving to next stop." : "Problem has been reported to office.",
-      });
+    
+    try {
+      const taskRef = doc(firestore, 'requests', task.id);
+      if (type === 'success') {
+        await updateDoc(taskRef, {
+          status: 'Collected',
+          collectedAt: new Date().toISOString(),
+        });
+        toast({
+          title: "Job Finished!",
+          description: "Moving to next stop.",
+        });
+      } else {
+        await updateDoc(taskRef, {
+          status: 'Rejected',
+          rejectionReason,
+          rejectedAt: new Date().toISOString(),
+        });
+        toast({
+          title: "Report Filed",
+          description: "Problem has been reported to office.",
+        });
+      }
       onClose();
       setStep('options');
-    }, 800);
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Update Failed",
+        description: "Could not update task status.",
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -86,7 +114,7 @@ export function TaskActionDialog({ task, isOpen, onClose }: { task: any, isOpen:
             <DialogHeader>
               <DialogTitle className="text-xl font-bold">Why not collected?</DialogTitle>
             </DialogHeader>
-            <RadioGroup defaultValue="not-available" className="space-y-4">
+            <RadioGroup defaultValue="not-available" onValueChange={setRejectionReason} className="space-y-4">
               <div className="flex items-center space-x-3 p-4 border rounded-xl hover:bg-muted/50 transition-colors">
                 <RadioGroupItem value="not-available" id="r1" className="h-6 w-6" />
                 <Label htmlFor="r1" className="text-lg font-medium cursor-pointer flex-1">User not available / House locked</Label>
