@@ -15,7 +15,7 @@ import {
   AdminOptimizedRoutesInput,
   AdminOptimizedRoutesOutput,
 } from '@/ai/flows/admin-optimized-routes-flow';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { collection, query, where } from 'firebase/firestore';
 import { CollectionRequest, UserProfile } from '@/lib/types';
 import { Separator } from '@/components/ui/separator';
@@ -27,9 +27,17 @@ export function RouteOptimizerCard() {
   const [result, setResult] = useState<OptimizedAssignment[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const firestore = useFirestore();
+  const { user } = useUser();
 
-  const requestsQuery = useMemoFirebase(() => query(collection(firestore, 'wasteRequests'), where('status', '==', 'Pending')), [firestore]);
-  const workersQuery = useMemoFirebase(() => query(collection(firestore, 'users'), where('role', 'in', ['Worker', 'worker'])), [firestore]);
+  const requestsQuery = useMemoFirebase(() => {
+    if (!firestore || user?.role !== 'Admin') return null;
+    return query(collection(firestore, 'wasteRequests'), where('status', '==', 'Pending'));
+  }, [firestore, user?.role]);
+
+  const workersQuery = useMemoFirebase(() => {
+    if (!firestore || user?.role !== 'Admin') return null;
+    return query(collection(firestore, 'users'), where('role', '==', 'Worker'));
+  }, [firestore, user?.role]);
 
   const { data: pendingRequests } = useCollection<CollectionRequest>(requestsQuery);
   const { data: workers } = useCollection<UserProfile>(workersQuery);

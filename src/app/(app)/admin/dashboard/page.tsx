@@ -6,7 +6,7 @@ import { ComplaintsTable } from '@/components/admin/complaints-table';
 import { WorkerMap } from '@/components/admin/worker-map';
 import { PerformanceChart } from '@/components/admin/performance-chart';
 import { RouteOptimizerCard } from '@/components/admin/route-optimizer-card';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { collection, query, orderBy, limit } from 'firebase/firestore';
 import { CollectionRequest, Complaint } from '@/lib/types';
 import {
@@ -18,17 +18,30 @@ import {
 } from 'lucide-react';
 
 export default function AdminDashboardPage() {
+  const { user, loading: userLoading } = useUser();
   const firestore = useFirestore();
 
-  const requestsQuery = useMemoFirebase(() => collection(firestore, 'wasteRequests'), [firestore]);
-  const complaintsQuery = useMemoFirebase(() => query(collection(firestore, 'complaints'), orderBy('raisedAt', 'desc'), limit(10)), [firestore]);
-  const workersQuery = useMemoFirebase(() => collection(firestore, 'users'), [firestore]);
+  // Role-based guards for queries to prevent "Access Denied" errors for non-admins
+  const requestsQuery = useMemoFirebase(() => {
+    if (!firestore || user?.role !== 'Admin') return null;
+    return collection(firestore, 'wasteRequests');
+  }, [firestore, user?.role]);
+
+  const complaintsQuery = useMemoFirebase(() => {
+    if (!firestore || user?.role !== 'Admin') return null;
+    return query(collection(firestore, 'complaints'), orderBy('raisedAt', 'desc'), limit(10));
+  }, [firestore, user?.role]);
+
+  const workersQuery = useMemoFirebase(() => {
+    if (!firestore || user?.role !== 'Admin') return null;
+    return collection(firestore, 'users');
+  }, [firestore, user?.role]);
 
   const { data: requests, loading: requestsLoading } = useCollection<CollectionRequest>(requestsQuery);
   const { data: complaints, loading: complaintsLoading } = useCollection<Complaint>(complaintsQuery);
   const { data: users, loading: usersLoading } = useCollection<any>(workersQuery);
 
-  const workers = useMemo(() => users?.filter(u => u.role === 'Worker' || u.role === 'worker') || [], [users]);
+  const workers = useMemo(() => users?.filter(u => u.role === 'Worker') || [], [users]);
 
   const stats = useMemo(() => {
     if (!requests) return { total: 0, completed: 0, pending: 0 };
@@ -39,10 +52,18 @@ export default function AdminDashboardPage() {
     };
   }, [requests]);
 
-  if (requestsLoading || complaintsLoading || usersLoading) {
+  if (userLoading || requestsLoading || complaintsLoading || usersLoading) {
     return (
       <div className="flex h-96 items-center justify-center">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (user?.role !== 'Admin') {
+    return (
+      <div className="flex h-96 items-center justify-center text-muted-foreground">
+        Access Denied. Administrator role required.
       </div>
     );
   }

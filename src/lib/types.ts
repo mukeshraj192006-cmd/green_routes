@@ -1,6 +1,6 @@
 export type RequestStatus = 'Pending' | 'Assigned' | 'Collected' | 'Rejected';
 export type WasteType = 'Wet Waste' | 'Dry Waste' | 'Plastic' | 'Medical' | 'Other';
-export type UserRole = 'household' | 'admin' | 'worker';
+export type UserRole = 'Household' | 'Admin' | 'Worker';
 
 export interface UserProfile {
   uid: string;
@@ -34,6 +34,7 @@ export interface CollectionRequest {
 export interface Complaint {
   id: string;
   userId: string;
+  userName?: string;
   requestId?: string;
   description: string;
   timestamp: string;
@@ -41,7 +42,7 @@ export interface Complaint {
 }
 
 export interface Worker extends UserProfile {
-  role: 'worker';
+  role: 'Worker';
   attendance: 'Present' | 'Absent';
   currentLocation: {
     latitude: number;

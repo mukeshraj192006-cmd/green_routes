@@ -4,12 +4,13 @@ import { useState, useEffect } from 'react';
 import { User, onAuthStateChanged } from 'firebase/auth';
 import { useAuth, useFirestore } from '../provider';
 import { doc, getDoc } from 'firebase/firestore';
+import { UserRole } from '@/lib/types';
 
 export type UserSession = {
   uid: string;
   displayName: string | null;
   email: string | null;
-  role: 'Household' | 'Admin' | 'Worker';
+  role: UserRole;
   workerIdNumber?: string;
 };
 
@@ -20,7 +21,6 @@ export function useUser() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // 1. Check for custom worker session in localStorage
     const getWorkerSession = () => {
       if (typeof window === 'undefined') return null;
       const session = localStorage.getItem('worker_session');
@@ -36,24 +36,26 @@ export function useUser() {
 
     const workerSession = getWorkerSession();
 
-    // 2. Listen to standard Firebase Auth
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
-        // Real Firebase Auth user found
         try {
           const userDoc = await getDoc(doc(db, "users", firebaseUser.uid));
           if (userDoc.exists()) {
             const userData = userDoc.data();
+            // Normalize role to TitleCase
+            let normalizedRole: UserRole = 'Household';
+            const rawRole = userData?.role?.toLowerCase();
+            if (rawRole === 'admin') normalizedRole = 'Admin';
+            else if (rawRole === 'worker') normalizedRole = 'Worker';
+
             setUser({
               uid: firebaseUser.uid,
               displayName: firebaseUser.displayName || userData?.name || 'User',
               email: firebaseUser.email,
-              role: userData?.role || 'Household',
+              role: normalizedRole,
             });
-            // Clear worker session if logged in with real account
             localStorage.removeItem('worker_session');
           } else {
-            // Fallback for new user creation in progress
             setUser({
               uid: firebaseUser.uid,
               displayName: firebaseUser.displayName || 'User',
@@ -62,7 +64,6 @@ export function useUser() {
             });
           }
         } catch (error) {
-          // If Firestore is offline/denied, still set the basic user info
           setUser({
             uid: firebaseUser.uid,
             displayName: firebaseUser.displayName || 'User',
@@ -71,7 +72,6 @@ export function useUser() {
           });
         }
       } else if (workerSession) {
-        // No Firebase Auth, but a local Worker session exists
         setUser({
           uid: workerSession.uid,
           displayName: workerSession.name,
@@ -80,7 +80,6 @@ export function useUser() {
           workerIdNumber: workerSession.workerIdNumber,
         });
       } else {
-        // No authentication found
         setUser(null);
       }
       setLoading(false);

@@ -1,8 +1,7 @@
-
 "use client";
 
-import { useMemo, useState } from 'react';
-import { useCollection, useFirestore } from '@/firebase';
+import { useState } from 'react';
+import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { collection, query, where } from 'firebase/firestore';
 import { UserProfile } from '@/lib/types';
 import { 
@@ -26,20 +25,29 @@ import { UserPlus, HardHat, Loader2, Trash2 } from 'lucide-react';
 import { AddWorkerDialog } from '@/components/admin/add-worker-dialog';
 
 export default function AdminWorkersPage() {
+  const { user, loading: userLoading } = useUser();
   const firestore = useFirestore();
   const [isAddOpen, setIsAddOpen] = useState(false);
 
-  const workersQuery = useMemo(() => 
-    query(collection(firestore, 'users'), where('role', '==', 'worker')), 
-    [firestore]
-  );
+  const workersQuery = useMemoFirebase(() => {
+    if (!firestore || user?.role !== 'Admin') return null;
+    return query(collection(firestore, 'users'), where('role', '==', 'Worker'));
+  }, [firestore, user?.role]);
 
-  const { data: workers, loading } = useCollection<UserProfile>(workersQuery);
+  const { data: workers, loading: workersLoading } = useCollection<UserProfile>(workersQuery);
 
-  if (loading) {
+  if (userLoading || workersLoading) {
     return (
       <div className="flex h-96 items-center justify-center">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (user?.role !== 'Admin') {
+    return (
+      <div className="flex h-96 items-center justify-center text-muted-foreground">
+        Access Denied. Administrator role required.
       </div>
     );
   }

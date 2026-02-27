@@ -19,25 +19,25 @@ import { collection, query, where, orderBy } from 'firebase/firestore';
 import { CollectionRequest } from '@/lib/types';
 
 export default function UserDashboardPage() {
-  const { user } = useUser();
+  const { user, loading: userLoading } = useUser();
   const firestore = useFirestore();
 
   const requestsQuery = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
+    if (!firestore || !user || user.role !== 'Household') return null;
     return query(
       collection(firestore, 'wasteRequests'),
       where('householdUserId', '==', user.uid),
       orderBy('requestedAt', 'desc')
     );
-  }, [firestore, user?.uid]);
+  }, [firestore, user?.uid, user?.role]);
 
-  const { data: requests, loading } = useCollection<CollectionRequest>(requestsQuery);
+  const { data: requests, loading: requestsLoading } = useCollection<CollectionRequest>(requestsQuery);
 
   const activeRequest = useMemo(() => {
     return requests?.find((r) => r.status === 'Assigned' || r.status === 'Pending');
   }, [requests]);
 
-  if (loading) {
+  if (userLoading || requestsLoading) {
     return (
       <div className="flex h-96 items-center justify-center">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
