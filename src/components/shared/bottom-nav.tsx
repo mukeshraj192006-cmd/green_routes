@@ -1,4 +1,3 @@
-
 'use client';
 
 import Link from 'next/link';
@@ -18,7 +17,6 @@ export function BottomNav() {
 
   let navItems: any[];
   if (pathname.startsWith('/admin')) {
-    // For admin, we show the first 3 primary items + a menu trigger
     navItems = ADMIN_NAV_ITEMS.slice(0, 3);
   } else if (pathname.startsWith('/worker')) {
     navItems = WORKER_NAV_ITEMS;
@@ -33,7 +31,7 @@ export function BottomNav() {
           const isActive = pathname === item.href;
           return (
             <Link
-              key={item.href}
+              key={item.label}
               href={item.href}
               className={cn(
                 'flex flex-col items-center gap-1 transition-colors',
@@ -46,7 +44,6 @@ export function BottomNav() {
           );
         })}
         
-        {/* Only show "More" button for Admin since they have many items */}
         {pathname.startsWith('/admin') && (
           <button
             onClick={toggleSidebar}

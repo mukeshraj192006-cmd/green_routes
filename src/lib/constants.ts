@@ -14,22 +14,22 @@ import {
 
 export const USER_NAV_ITEMS = [
   { href: '/user/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '#', label: 'Collection History', icon: History },
-  { href: '#', label: 'Profile & Settings', icon: Settings },
+  { href: '/user/history', label: 'Collection History', icon: History },
+  { href: '/user/settings', label: 'Profile & Settings', icon: Settings },
 ];
 
 export const ADMIN_NAV_ITEMS = [
   { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '#', label: 'Worker Management', icon: Users },
-  { href: '#', label: 'Live Map', icon: Map },
-  { href: '#', label: 'Task Assignment', icon: Truck },
-  { href: '#', label: 'Complaints', icon: Siren },
-  { href: '#', label: 'Reports', icon: FileText },
-  { href: '#', label: 'Settings', icon: Settings },
+  { href: '/admin/workers', label: 'Worker Management', icon: Users },
+  { href: '/admin/map', label: 'Live Map', icon: Map },
+  { href: '/admin/tasks', label: 'Task Assignment', icon: Truck },
+  { href: '/admin/complaints', label: 'Complaints', icon: Siren },
+  { href: '/admin/reports', label: 'Reports', icon: FileText },
+  { href: '/admin/settings', label: 'Settings', icon: Settings },
 ];
 
 export const WORKER_NAV_ITEMS = [
   { href: '/worker/dashboard', label: 'My Tasks', icon: ListTodo },
-  { href: '#', label: 'My Route', icon: Rocket },
-  { href: '#', label: 'My Profile', icon: User },
+  { href: '/worker/route', label: 'My Route', icon: Rocket },
+  { href: '/worker/profile', label: 'My Profile', icon: User },
 ];
