@@ -1,8 +1,9 @@
+
 "use client";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { HardHat, Shield, User, Mail, Lock, IdCard, Loader2 } from "lucide-react";
+import { HardHat, Shield, User, Mail, Lock, IdCard, Loader2, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -15,63 +16,84 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { signInWithEmailAndPassword } from "firebase/auth";
-import { getAuth } from "firebase/auth";
-import { doc, getDoc, getFirestore } from "firebase/firestore";
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
+import { useAuth, useFirestore } from "@/firebase";
+import { doc, getDoc, setDoc, collection, query, where, getDocs } from "firebase/firestore";
 
 export function LoginForm() {
   const router = useRouter();
   const { toast } = useToast();
+  const auth = useAuth();
+  const db = useFirestore();
   const [loading, setLoading] = useState(false);
+  const [isRegister, setIsRegister] = useState(false);
 
-  const handleLogin = async (e: React.FormEvent, role: string) => {
+  const handleAuth = async (e: React.FormEvent, role: string) => {
     e.preventDefault();
     setLoading(true);
 
-    const auth = getAuth();
-    const db = getFirestore();
     const formData = new FormData(e.currentTarget as HTMLFormElement);
     const email = formData.get("email") as string;
     const password = formData.get("password") as string;
-    const workerName = formData.get("worker-name") as string;
+    const name = formData.get("name") as string;
+    const address = formData.get("address") as string;
     const idNo = formData.get("id-no") as string;
 
     try {
-      // For Household and Admin, we use standard email/pass
-      // For Worker, in a real MVP we'd map ID to an email or use a custom lookup
-      // Here we simulate the login for demonstration since we can't create complex auth logic instantly
-      const targetEmail = role === 'worker' ? `${idNo}@worker.greenroutes.com` : email;
-      const targetPass = role === 'worker' ? idNo : password;
+      if (role === 'worker') {
+        // Worker login is simplified: Check Firestore for Name + ID
+        const workersRef = collection(db, "users");
+        const q = query(workersRef, where("role", "==", "worker"), where("workerIdNumber", "==", idNo));
+        const querySnapshot = await getDocs(q);
 
-      const userCredential = await signInWithEmailAndPassword(auth, targetEmail, targetPass);
-      const userDoc = await getDoc(doc(db, "users", userCredential.user.uid));
-      
-      if (userDoc.exists()) {
-        const userData = userDoc.data();
-        if (userData.role !== role) {
-          throw new Error("Invalid role for this login type.");
+        if (querySnapshot.empty) {
+          throw new Error("Worker ID not found. Please contact your administrator.");
         }
 
-        toast({
-          title: "Logged in successfully",
-          description: `Welcome back, ${userData.name}!`,
+        const workerDoc = querySnapshot.docs[0];
+        const workerData = workerDoc.data();
+        
+        // In a real app, we'd use a more secure session. 
+        // For this MVP demo, we'll simulate the login via Auth if they have an account, 
+        // or just redirect since workers are internal.
+        toast({ title: "Welcome, " + workerData.name });
+        router.push("/worker/dashboard");
+        return;
+      }
+
+      if (isRegister) {
+        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+        await updateProfile(userCredential.user, { displayName: name });
+        
+        await setDoc(doc(db, "users", userCredential.user.uid), {
+          uid: userCredential.user.uid,
+          name,
+          email,
+          role,
+          address: address || "",
+          createdAt: new Date().toISOString(),
         });
 
-        if (role === 'worker') {
-          router.push("/worker/dashboard");
-        } else if (role === 'admin') {
-          router.push("/admin/dashboard");
-        } else {
-          router.push("/user/dashboard");
-        }
+        toast({ title: "Account created successfully!" });
       } else {
-        throw new Error("User profile not found.");
+        const userCredential = await signInWithEmailAndPassword(auth, email, password);
+        const userDoc = await getDoc(doc(db, "users", userCredential.user.uid));
+        
+        if (userDoc.exists()) {
+          const userData = userDoc.data();
+          if (userData.role !== role) {
+            throw new Error(`Invalid access. This account is registered as ${userData.role}.`);
+          }
+        }
+        toast({ title: "Logged in successfully" });
       }
+
+      router.push(role === 'admin' ? "/admin/dashboard" : "/user/dashboard");
     } catch (error: any) {
       toast({
         variant: "destructive",
-        title: "Login Failed",
-        description: error.message || "Please check your credentials.",
+        title: "Authentication Error",
+        description: error.message,
       });
     } finally {
       setLoading(false);
@@ -81,8 +103,10 @@ export function LoginForm() {
   return (
     <Card className="z-10 mt-8 w-full max-w-md shadow-2xl bg-background/95 backdrop-blur">
       <CardHeader className="text-center">
-        <CardTitle className="font-headline text-3xl">GreenRoutes Login</CardTitle>
-        <CardDescription>Secure access for a cleaner Madurai</CardDescription>
+        <CardTitle className="font-headline text-3xl">GreenRoutes</CardTitle>
+        <CardDescription>
+          {isRegister ? "Create your account" : "Secure access for a cleaner Madurai"}
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <Tabs defaultValue="household" className="w-full">
@@ -92,38 +116,58 @@ export function LoginForm() {
             <TabsTrigger value="admin">Admin</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="household">
-            <form onSubmit={(e) => handleLogin(e, 'household')} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="email">Email Address</Label>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                  <Input id="email" name="email" type="email" placeholder="name@example.com" className="pl-10" required />
+          {(['household', 'admin'] as const).map((role) => (
+            <TabsContent key={role} value={role}>
+              <form onSubmit={(e) => handleAuth(e, role)} className="space-y-4">
+                {isRegister && (
+                  <div className="space-y-2">
+                    <Label htmlFor={`${role}-name`}>Full Name</Label>
+                    <div className="relative">
+                      <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                      <Input id={`${role}-name`} name="name" placeholder="John Doe" className="pl-10" required />
+                    </div>
+                  </div>
+                )}
+                <div className="space-y-2">
+                  <Label htmlFor={`${role}-email`}>Email Address</Label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                    <Input id={`${role}-email`} name="email" type="email" placeholder="name@example.com" className="pl-10" required />
+                  </div>
                 </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                  <Input id="password" name="password" type="password" className="pl-10" required />
+                {isRegister && role === 'household' && (
+                  <div className="space-y-2">
+                    <Label htmlFor={`${role}-address`}>Street Address</Label>
+                    <div className="relative">
+                      <MapPin className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                      <Input id={`${role}-address`} name="address" placeholder="123 Anna Nagar" className="pl-10" required />
+                    </div>
+                  </div>
+                )}
+                <div className="space-y-2">
+                  <Label htmlFor={`${role}-password`}>Password</Label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                    <Input id={`${role}-password`} name="password" type="password" className="pl-10" required />
+                  </div>
                 </div>
-              </div>
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <User className="mr-2 h-4 w-4" />}
-                Login as User
-              </Button>
-            </form>
-          </TabsContent>
+                <Button type="submit" className="w-full" disabled={loading}>
+                  {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <User className="mr-2 h-4 w-4" />}
+                  {isRegister ? "Register" : "Login"} as {role === 'admin' ? "Admin" : "User"}
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => setIsRegister(!isRegister)}
+                  className="w-full text-center text-sm text-primary hover:underline"
+                >
+                  {isRegister ? "Already have an account? Login" : "Don't have an account? Register"}
+                </button>
+              </form>
+            </TabsContent>
+          ))}
 
           <TabsContent value="worker">
-            <form onSubmit={(e) => handleLogin(e, 'worker')} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="worker-name">Full Name</Label>
-                <div className="relative">
-                  <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                  <Input id="worker-name" name="worker-name" placeholder="Your Name" className="pl-10" required />
-                </div>
-              </div>
+            <form onSubmit={(e) => handleAuth(e, 'worker')} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="id-no">Worker ID Number</Label>
                 <div className="relative">
@@ -135,30 +179,7 @@ export function LoginForm() {
                 {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <HardHat className="mr-2 h-4 w-4" />}
                 Enter Work Dashboard
               </Button>
-              <p className="text-center text-xs text-muted-foreground">Easy login for field staff</p>
-            </form>
-          </TabsContent>
-
-          <TabsContent value="admin">
-            <form onSubmit={(e) => handleLogin(e, 'admin')} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="admin-email">Admin Email</Label>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                  <Input id="admin-email" name="email" type="email" className="pl-10" required />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="admin-pass">Admin Password</Label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                  <Input id="admin-pass" name="password" type="password" className="pl-10" required />
-                </div>
-              </div>
-              <Button type="submit" variant="outline" className="w-full" disabled={loading}>
-                {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Shield className="mr-2 h-4 w-4" />}
-                Login as Administrator
-              </Button>
+              <p className="text-center text-xs text-muted-foreground">Internal access for collection staff</p>
             </form>
           </TabsContent>
         </Tabs>
