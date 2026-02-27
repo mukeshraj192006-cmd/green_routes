@@ -42,11 +42,13 @@ export function useUser() {
           const userDoc = await getDoc(doc(db, "users", firebaseUser.uid));
           if (userDoc.exists()) {
             const userData = userDoc.data();
-            // Normalize role to TitleCase
+            // Strictly normalize roles to match UserRole type
             let normalizedRole: UserRole = 'Household';
-            const rawRole = userData?.role?.toLowerCase();
+            const rawRole = (userData?.role || 'Household').toLowerCase();
+            
             if (rawRole === 'admin') normalizedRole = 'Admin';
             else if (rawRole === 'worker') normalizedRole = 'Worker';
+            else normalizedRole = 'Household';
 
             setUser({
               uid: firebaseUser.uid,
@@ -56,6 +58,7 @@ export function useUser() {
             });
             localStorage.removeItem('worker_session');
           } else {
+            // Default to Household if no document exists yet
             setUser({
               uid: firebaseUser.uid,
               displayName: firebaseUser.displayName || 'User',
@@ -64,6 +67,7 @@ export function useUser() {
             });
           }
         } catch (error) {
+          console.error("Error fetching user profile:", error);
           setUser({
             uid: firebaseUser.uid,
             displayName: firebaseUser.displayName || 'User',

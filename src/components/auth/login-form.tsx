@@ -28,7 +28,6 @@ export function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [isRegister, setIsRegister] = useState(false);
 
-  // Auto-redirect if already logged in
   useEffect(() => {
     if (!userLoading && currentUser) {
       if (currentUser.role === 'Admin') router.push("/admin/dashboard");
@@ -46,18 +45,20 @@ export function LoginForm() {
     const password = formData.get("password") as string;
     const name = (formData.get("name") as string)?.trim();
     const address = (formData.get("address") as string)?.trim();
-    const idNo = (formData.get("id-no") as string)?.trim();
 
     try {
       if (isRegister) {
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
         await updateProfile(userCredential.user, { displayName: name });
         
+        // Ensure role is TitleCase for consistency
+        const normalizedRole = role.charAt(0).toUpperCase() + role.slice(1).toLowerCase();
+
         await setDoc(doc(db, "users", userCredential.user.uid), {
           uid: userCredential.user.uid,
           name,
           email,
-          role,
+          role: normalizedRole,
           address: address || "",
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
@@ -71,7 +72,8 @@ export function LoginForm() {
         
         if (userDoc.exists()) {
           const userData = userDoc.data();
-          if (userData.role !== role) {
+          // Check role loosely (case-insensitive) but normalize for the redirect logic
+          if (userData.role.toLowerCase() !== role.toLowerCase()) {
             await auth.signOut();
             throw new Error(`This account is registered as a ${userData.role}. Please use the correct tab.`);
           }

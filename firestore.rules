@@ -16,22 +16,22 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    function isExistingOwner(userId) {
-      return resource != null && isOwner(userId);
-    }
-
     function getUserData() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
-    function isAdmin() {
+    function hasRole(role) {
       return isSignedIn() && 
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        getUserData().role == 'Admin';
+        getUserData().role.lower() == role.lower();
     }
 
-    function isUnchanged(field) {
-      return request.resource.data[field] == resource.data[field];
+    function isAdmin() {
+      return hasRole('Admin');
+    }
+
+    function isWorker() {
+      return hasRole('Worker');
     }
 
     // --- COLLECTION RULES ---
@@ -40,7 +40,7 @@ service cloud.firestore {
       allow get: if isOwner(userId) || isAdmin();
       allow list: if isAdmin();
       allow create: if isOwner(userId);
-      allow update: if isExistingOwner(userId) || isAdmin();
+      allow update: if isOwner(userId) || isAdmin();
       allow delete: if isAdmin();
     }
 
@@ -50,37 +50,45 @@ service cloud.firestore {
     }
 
     match /wasteRequests/{wasteRequestId} {
-      // Allows listing only if the user filters by their ID or is an Admin
-      allow get, list: if isSignedIn() && (
-        (resource != null && (resource.data.householdUserId == request.auth.uid || resource.data.assignedWorkerId == request.auth.uid)) || 
-        isAdmin()
+      // Allow list if the user filters by their ID OR is an admin
+      // Rules engine evaluates resource.data for each potential result
+      allow list: if isSignedIn() && (
+        isAdmin() || 
+        resource.data.householdUserId == request.auth.uid || 
+        resource.data.assignedWorkerId == request.auth.uid
+      );
+      allow get: if isSignedIn() && (
+        isAdmin() || 
+        resource.data.householdUserId == request.auth.uid || 
+        resource.data.assignedWorkerId == request.auth.uid
       );
       allow create: if isSignedIn() && request.resource.data.householdUserId == request.auth.uid;
       allow update: if isSignedIn() && (
-        (resource != null && (resource.data.householdUserId == request.auth.uid || resource.data.assignedWorkerId == request.auth.uid)) || 
-        isAdmin()
-      ) && isUnchanged('householdUserId');
+        isAdmin() || 
+        resource.data.householdUserId == request.auth.uid || 
+        resource.data.assignedWorkerId == request.auth.uid
+      );
       allow delete: if isAdmin();
     }
 
     match /complaints/{complaintId} {
-      allow get, list: if isSignedIn() && (
-        (resource != null && (resource.data.userId == request.auth.uid || resource.data.workerId == request.auth.uid)) || 
-        isAdmin()
+      allow list: if isSignedIn() && (
+        isAdmin() || 
+        resource.data.userId == request.auth.uid || 
+        resource.data.workerId == request.auth.uid
+      );
+      allow get: if isSignedIn() && (
+        isAdmin() || 
+        resource.data.userId == request.auth.uid || 
+        resource.data.workerId == request.auth.uid
       );
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update: if isSignedIn() && (
-        (resource != null && resource.data.userId == request.auth.uid) || 
-        isAdmin()
-      ) && isUnchanged('userId');
+      allow update: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow delete: if isAdmin();
     }
 
     match /workerDailySummaries/{summaryId} {
-      allow get, list: if isSignedIn() && (
-        (resource != null && resource.data.workerId == request.auth.uid) || 
-        isAdmin()
-      );
+      allow get, list: if isSignedIn() && (isAdmin() || resource.data.workerId == request.auth.uid);
       allow create, update, delete: if isAdmin();
     }
   }
