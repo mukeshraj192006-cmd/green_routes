@@ -6,11 +6,11 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { Worker } from '@/lib/types';
+import { UserProfile } from '@/lib/types';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import { Badge } from '../ui/badge';
 
-export function WorkerMap({ workers }: { workers: Worker[] }) {
+export function WorkerMap({ workers }: { workers: UserProfile[] }) {
   return (
     <Card className="h-full">
       <CardHeader>
@@ -30,24 +30,22 @@ export function WorkerMap({ workers }: { workers: Worker[] }) {
           />
         </div>
         <div className="space-y-2">
-          {workers
-            .filter((w) => w.attendance === 'Present')
-            .map((worker) => (
+          {workers.map((worker) => (
               <div
-                key={worker.id}
+                key={worker.uid}
                 className="flex items-center justify-between"
               >
                 <div className="flex items-center gap-3">
                   <Avatar>
                     <AvatarImage
-                      src={`https://picsum.photos/seed/${worker.id}/40/40`}
+                      src={`https://picsum.photos/seed/${worker.uid}/40/40`}
                     />
-                    <AvatarFallback>{worker.name.charAt(0)}</AvatarFallback>
+                    <AvatarFallback>{worker.name?.charAt(0) || 'W'}</AvatarFallback>
                   </Avatar>
                   <div>
                     <p className="font-medium">{worker.name}</p>
                     <p className="text-xs text-muted-foreground">
-                      {worker.assignedArea}
+                      {worker.address || "Area Unassigned"}
                     </p>
                   </div>
                 </div>
@@ -56,6 +54,9 @@ export function WorkerMap({ workers }: { workers: Worker[] }) {
                 </Badge>
               </div>
             ))}
+            {workers.length === 0 && (
+              <p className="text-center text-sm text-muted-foreground py-4">No workers active</p>
+            )}
         </div>
       </CardContent>
     </Card>

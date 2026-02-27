@@ -1,11 +1,10 @@
-
 "use client";
 
 import { useState, useMemo } from 'react';
 import { WorkerTaskMap } from '@/components/worker/worker-task-map';
 import { TaskListSimple } from '@/components/worker/task-list-simple';
 import { TasksOverview } from '@/components/worker/tasks-overview';
-import { useCollection, useUser, useFirestore } from '@/firebase';
+import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, where, orderBy } from 'firebase/firestore';
 import { CollectionRequest } from '@/lib/types';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -16,14 +15,14 @@ export default function WorkerDashboardPage() {
   const firestore = useFirestore();
   const [view, setView] = useState<'map' | 'list'>('map');
 
-  const tasksQuery = useMemo(() => {
+  const tasksQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return query(
       collection(firestore, 'requests'),
       where('workerId', '==', user.uid),
       orderBy('timestamp', 'desc')
     );
-  }, [firestore, user]);
+  }, [firestore, user?.uid]);
 
   const { data: requests, loading } = useCollection<CollectionRequest>(tasksQuery);
 

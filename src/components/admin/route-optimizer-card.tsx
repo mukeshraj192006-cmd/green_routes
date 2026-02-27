@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   Card,
   CardContent,
@@ -15,7 +15,9 @@ import {
   AdminOptimizedRoutesInput,
   AdminOptimizedRoutesOutput,
 } from '@/ai/flows/admin-optimized-routes-flow';
-import { mockRequests, mockWorkers } from '@/lib/data';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, query, where } from 'firebase/firestore';
+import { CollectionRequest, UserProfile } from '@/lib/types';
 import { Separator } from '@/components/ui/separator';
 
 type OptimizedAssignment = AdminOptimizedRoutesOutput['optimizedAssignments'][0];
@@ -24,28 +26,33 @@ export function RouteOptimizerCard() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<OptimizedAssignment[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const firestore = useFirestore();
+
+  const requestsQuery = useMemoFirebase(() => query(collection(firestore, 'requests'), where('status', '==', 'Pending')), [firestore]);
+  const workersQuery = useMemoFirebase(() => query(collection(firestore, 'users'), where('role', '==', 'worker')), [firestore]);
+
+  const { data: pendingRequests } = useCollection<CollectionRequest>(requestsQuery);
+  const { data: workers } = useCollection<UserProfile>(workersQuery);
 
   const handleOptimize = async () => {
+    if (!pendingRequests || !workers) return;
+    
     setLoading(true);
     setError(null);
     setResult(null);
     try {
       const input: AdminOptimizedRoutesInput = {
-        pendingRequests: mockRequests
-          .filter((r) => r.status === 'Pending')
-          .map((r) => ({
-            requestId: r.id,
-            latitude: r.location.latitude,
-            longitude: r.location.longitude,
-            wasteType: r.wasteType,
-          })),
-        workerLocations: mockWorkers
-          .filter((w) => w.attendance === 'Present')
-          .map((w) => ({
-            workerId: w.id,
-            latitude: w.currentLocation.latitude,
-            longitude: w.currentLocation.longitude,
-          })),
+        pendingRequests: pendingRequests.map((r) => ({
+          requestId: r.id,
+          latitude: r.location?.latitude || 9.9,
+          longitude: r.location?.longitude || 78.1,
+          wasteType: r.wasteType,
+        })),
+        workerLocations: workers.map((w) => ({
+          workerId: w.name,
+          latitude: w.location?.latitude || 9.92,
+          longitude: w.location?.longitude || 78.12,
+        })),
       };
       const response = await adminOptimizedRoutes(input);
       setResult(response.optimizedAssignments);
@@ -100,7 +107,7 @@ export function RouteOptimizerCard() {
             ))}
           </div>
         )}
-        <Button onClick={handleOptimize} disabled={loading} className="w-full">
+        <Button onClick={handleOptimize} disabled={loading || !pendingRequests?.length} className="w-full">
           {loading ? (
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           ) : (

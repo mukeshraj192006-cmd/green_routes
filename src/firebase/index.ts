@@ -4,6 +4,7 @@ import { initializeApp, getApps, FirebaseApp } from 'firebase/app';
 import { getFirestore, Firestore } from 'firebase/firestore';
 import { getAuth, Auth } from 'firebase/auth';
 import { firebaseConfig } from './config';
+import { useMemo } from 'react';
 
 export function initializeFirebase() {
   const apps = getApps();
@@ -12,6 +13,15 @@ export function initializeFirebase() {
   const auth = getAuth(app);
 
   return { app, firestore, auth };
+}
+
+/**
+ * Hook to memoize a Firebase reference or query.
+ * Ensures the reference is stable across renders unless dependencies change.
+ */
+export function useMemoFirebase<T>(factory: () => T, deps: any[]): T {
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(factory, deps);
 }
 
 export * from './provider';

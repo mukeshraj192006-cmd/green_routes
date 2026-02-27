@@ -14,7 +14,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { useCollection, useUser, useFirestore } from '@/firebase';
+import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, where, orderBy } from 'firebase/firestore';
 import { CollectionRequest } from '@/lib/types';
 
@@ -22,14 +22,14 @@ export default function UserDashboardPage() {
   const { user } = useUser();
   const firestore = useFirestore();
 
-  const requestsQuery = useMemo(() => {
+  const requestsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return query(
       collection(firestore, 'requests'),
       where('userId', '==', user.uid),
       orderBy('timestamp', 'desc')
     );
-  }, [firestore, user]);
+  }, [firestore, user?.uid]);
 
   const { data: requests, loading } = useCollection<CollectionRequest>(requestsQuery);
 
