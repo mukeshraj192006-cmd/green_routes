@@ -10,7 +10,6 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-  DialogClose,
 } from '@/components/ui/dialog';
 import {
   Select,
@@ -22,7 +21,7 @@ import {
 import { Label } from '@/components/ui/label';
 import { MapPin, Trash2, Loader2 } from 'lucide-react';
 import { useUser, useFirestore } from '@/firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import type { WasteType } from '@/lib/types';
 
@@ -46,25 +45,30 @@ export function NewRequestDialog({ children }: { children: React.ReactNode }) {
     if (!firestore || !user) return;
     setLoading(true);
     try {
-      await addDoc(collection(firestore, 'requests'), {
-        userId: user.uid,
-        userName: user.displayName || 'User',
-        address: '123 Anna Nagar, Madurai', // Simulated from profile/GPS
+      const now = new Date().toISOString();
+      await addDoc(collection(firestore, 'wasteRequests'), {
+        householdUserId: user.uid,
+        requestLocationLatitude: 9.932,
+        requestLocationLongitude: 78.12,
+        requestLocationAddress: '123 Anna Nagar, Madurai',
         wasteType,
         status: 'Pending',
-        timestamp: new Date().toISOString(),
-        location: { latitude: 9.932, longitude: 78.12 }, // Simulated GPS
+        requestedAt: now,
+        scheduledCollectionDate: now.split('T')[0],
+        areaId: 'area_1', // Default area
+        createdAt: now,
+        updatedAt: now,
       });
       toast({
         title: "Request Submitted",
         description: "A collector will be assigned shortly.",
       });
       setOpen(false);
-    } catch (error) {
+    } catch (error: any) {
       toast({
         variant: "destructive",
         title: "Submission Error",
-        description: "Could not submit your request. Please try again.",
+        description: error.message || "Could not submit your request. Please try again.",
       });
     } finally {
       setLoading(false);

@@ -25,9 +25,9 @@ export default function UserDashboardPage() {
   const requestsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return query(
-      collection(firestore, 'requests'),
-      where('userId', '==', user.uid),
-      orderBy('timestamp', 'desc')
+      collection(firestore, 'wasteRequests'),
+      where('householdUserId', '==', user.uid),
+      orderBy('requestedAt', 'desc')
     );
   }, [firestore, user?.uid]);
 

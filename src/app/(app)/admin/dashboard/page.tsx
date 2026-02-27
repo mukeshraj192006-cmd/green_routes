@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useMemo } from 'react';
@@ -9,7 +8,7 @@ import { PerformanceChart } from '@/components/admin/performance-chart';
 import { RouteOptimizerCard } from '@/components/admin/route-optimizer-card';
 import { useCollection, useFirestore } from '@/firebase';
 import { collection, query, orderBy, limit } from 'firebase/firestore';
-import { CollectionRequest, Complaint, Worker } from '@/lib/types';
+import { CollectionRequest, Complaint } from '@/lib/types';
 import {
   Activity,
   CheckCircle2,
@@ -21,8 +20,8 @@ import {
 export default function AdminDashboardPage() {
   const firestore = useFirestore();
 
-  const requestsQuery = useMemo(() => collection(firestore, 'requests'), [firestore]);
-  const complaintsQuery = useMemo(() => query(collection(firestore, 'complaints'), orderBy('timestamp', 'desc'), limit(10)), [firestore]);
+  const requestsQuery = useMemo(() => collection(firestore, 'wasteRequests'), [firestore]);
+  const complaintsQuery = useMemo(() => query(collection(firestore, 'complaints'), orderBy('raisedAt', 'desc'), limit(10)), [firestore]);
   const workersQuery = useMemo(() => collection(firestore, 'users'), [firestore]);
 
   const { data: requests, loading: requestsLoading } = useCollection<CollectionRequest>(requestsQuery);

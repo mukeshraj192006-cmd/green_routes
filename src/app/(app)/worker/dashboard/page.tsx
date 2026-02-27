@@ -7,7 +7,6 @@ import { TasksOverview } from '@/components/worker/tasks-overview';
 import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, where, orderBy } from 'firebase/firestore';
 import { CollectionRequest } from '@/lib/types';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Map as MapIcon, List, Loader2 } from 'lucide-react';
 
 export default function WorkerDashboardPage() {
@@ -18,9 +17,9 @@ export default function WorkerDashboardPage() {
   const tasksQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return query(
-      collection(firestore, 'requests'),
-      where('workerId', '==', user.uid),
-      orderBy('timestamp', 'desc')
+      collection(firestore, 'wasteRequests'),
+      where('assignedWorkerId', '==', user.uid),
+      orderBy('requestedAt', 'desc')
     );
   }, [firestore, user?.uid]);
 

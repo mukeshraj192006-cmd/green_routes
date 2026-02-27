@@ -29,11 +29,13 @@ export function TaskActionDialog({ task, isOpen, onClose }: { task: any, isOpen:
     setLoading(true);
     
     try {
-      const taskRef = doc(firestore, 'requests', task.id);
+      const taskRef = doc(firestore, 'wasteRequests', task.id);
+      const now = new Date().toISOString();
       if (type === 'success') {
         await updateDoc(taskRef, {
           status: 'Collected',
-          collectedAt: new Date().toISOString(),
+          collectedAt: now,
+          updatedAt: now,
         });
         toast({
           title: "Job Finished!",
@@ -43,7 +45,7 @@ export function TaskActionDialog({ task, isOpen, onClose }: { task: any, isOpen:
         await updateDoc(taskRef, {
           status: 'Rejected',
           rejectionReason,
-          rejectedAt: new Date().toISOString(),
+          updatedAt: now,
         });
         toast({
           title: "Report Filed",
@@ -52,11 +54,11 @@ export function TaskActionDialog({ task, isOpen, onClose }: { task: any, isOpen:
       }
       onClose();
       setStep('options');
-    } catch (error) {
+    } catch (error: any) {
       toast({
         variant: "destructive",
         title: "Update Failed",
-        description: "Could not update task status.",
+        description: error.message || "Could not update task status.",
       });
     } finally {
       setLoading(false);
@@ -69,7 +71,7 @@ export function TaskActionDialog({ task, isOpen, onClose }: { task: any, isOpen:
         {step === 'options' && (
           <div className="space-y-6 text-center">
             <DialogHeader>
-              <DialogTitle className="text-2xl font-bold">What happened at {task.userName}'s?</DialogTitle>
+              <DialogTitle className="text-2xl font-bold">What happened at {task.userName || 'this location'}?</DialogTitle>
             </DialogHeader>
             <div className="grid gap-4">
               <Button 

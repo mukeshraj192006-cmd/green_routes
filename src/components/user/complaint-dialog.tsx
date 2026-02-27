@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from 'react';
@@ -10,7 +9,6 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-  DialogClose,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -18,7 +16,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Siren, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useUser, useFirestore } from '@/firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc } from 'firebase/firestore';
 
 export function ComplaintDialog({ requestId, children }: { requestId?: string, children: React.ReactNode }) {
   const { user } = useUser();
@@ -34,13 +32,16 @@ export function ComplaintDialog({ requestId, children }: { requestId?: string, c
     setLoading(true);
     
     try {
+      const now = new Date().toISOString();
       await addDoc(collection(firestore, 'complaints'), {
         userId: user.uid,
-        userName: user.displayName || 'User',
-        requestId: requestId || null,
+        requestId: requestId || 'general',
+        subject: 'General Complaint',
         description,
-        timestamp: new Date().toISOString(),
-        status: 'Pending',
+        status: 'Open',
+        raisedAt: now,
+        createdAt: now,
+        updatedAt: now,
       });
 
       toast({
@@ -49,11 +50,11 @@ export function ComplaintDialog({ requestId, children }: { requestId?: string, c
       });
       setDescription("");
       setOpen(false);
-    } catch (error) {
+    } catch (error: any) {
       toast({
         variant: "destructive",
         title: "Submission Error",
-        description: "Could not file complaint. Please try again.",
+        description: error.message || "Could not file complaint. Please try again.",
       });
     } finally {
       setLoading(false);
