@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { ThemeProvider } from '@/components/theme-provider';
 import { Toaster } from '@/components/ui/toaster';
+import { FirebaseClientProvider } from '@/firebase/client-provider';
 
 export const metadata: Metadata = {
   title: 'Madurai GreenRoutes',
@@ -44,13 +45,15 @@ export default function RootLayout({
         />
       </head>
       <body className="font-body antialiased overflow-x-hidden">
-        <ThemeProvider
-          storageKey="madurai-green-routes-theme"
-          defaultTheme="system"
-        >
-          {children}
-          <Toaster />
-        </ThemeProvider>
+        <FirebaseClientProvider>
+          <ThemeProvider
+            storageKey="madurai-green-routes-theme"
+            defaultTheme="system"
+          >
+            {children}
+            <Toaster />
+          </ThemeProvider>
+        </FirebaseClientProvider>
       </body>
     </html>
   );
