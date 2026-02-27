@@ -15,13 +15,13 @@ import {
   ListTodo,
   Users,
   Loader2,
+  ShieldAlert,
 } from 'lucide-react';
 
 export default function AdminDashboardPage() {
   const { user, loading: userLoading } = useUser();
   const firestore = useFirestore();
 
-  // Role-based guards for queries to prevent "Access Denied" errors for non-admins
   const requestsQuery = useMemoFirebase(() => {
     if (!firestore || user?.role !== 'Admin') return null;
     return collection(firestore, 'wasteRequests');
@@ -52,7 +52,7 @@ export default function AdminDashboardPage() {
     };
   }, [requests]);
 
-  if (userLoading || requestsLoading || complaintsLoading || usersLoading) {
+  if (userLoading) {
     return (
       <div className="flex h-96 items-center justify-center">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
@@ -60,10 +60,12 @@ export default function AdminDashboardPage() {
     );
   }
 
-  if (user?.role !== 'Admin') {
+  if (!user || user.role !== 'Admin') {
     return (
-      <div className="flex h-96 items-center justify-center text-muted-foreground">
-        Access Denied. Administrator role required.
+      <div className="flex flex-col h-96 items-center justify-center text-muted-foreground gap-4">
+        <ShieldAlert className="h-12 w-12 text-destructive opacity-50" />
+        <p className="text-xl font-headline font-bold">Access Denied</p>
+        <p>Administrator role required to view this dashboard.</p>
       </div>
     );
   }

@@ -7,23 +7,23 @@ import { TasksOverview } from '@/components/worker/tasks-overview';
 import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, where, orderBy } from 'firebase/firestore';
 import { CollectionRequest } from '@/lib/types';
-import { Map as MapIcon, List, Loader2 } from 'lucide-react';
+import { Map as MapIcon, List, Loader2, ShieldAlert } from 'lucide-react';
 
 export default function WorkerDashboardPage() {
-  const { user } = useUser();
+  const { user, loading: userLoading } = useUser();
   const firestore = useFirestore();
   const [view, setView] = useState<'map' | 'list'>('map');
 
   const tasksQuery = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
+    if (!firestore || !user || user.role !== 'Worker') return null;
     return query(
       collection(firestore, 'wasteRequests'),
       where('assignedWorkerId', '==', user.uid),
       orderBy('requestedAt', 'desc')
     );
-  }, [firestore, user?.uid]);
+  }, [firestore, user?.uid, user?.role]);
 
-  const { data: requests, loading } = useCollection<CollectionRequest>(tasksQuery);
+  const { data: requests, loading: tasksLoading } = useCollection<CollectionRequest>(tasksQuery);
 
   const assignedTasks = useMemo(() => {
     return requests?.filter((r) => r.status === 'Assigned' || r.status === 'Pending') || [];
@@ -35,10 +35,20 @@ export default function WorkerDashboardPage() {
   
   const totalTasksCount = (requests?.length || 0);
 
-  if (loading) {
+  if (userLoading) {
     return (
       <div className="flex h-96 items-center justify-center">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!user || user.role !== 'Worker') {
+    return (
+      <div className="flex flex-col h-96 items-center justify-center text-muted-foreground gap-4">
+        <ShieldAlert className="h-12 w-12 text-destructive opacity-50" />
+        <p className="text-xl font-headline font-bold">Access Denied</p>
+        <p>Worker role required to view this dashboard.</p>
       </div>
     );
   }
@@ -66,7 +76,11 @@ export default function WorkerDashboardPage() {
       </div>
 
       <div className="mt-2 min-h-[60vh]">
-        {view === 'map' ? (
+        {tasksLoading ? (
+           <div className="flex h-48 items-center justify-center">
+             <Loader2 className="h-8 w-8 animate-spin text-primary" />
+           </div>
+        ) : view === 'map' ? (
           <WorkerTaskMap tasks={assignedTasks} />
         ) : (
           <TaskListSimple tasks={assignedTasks} />

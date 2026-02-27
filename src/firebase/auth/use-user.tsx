@@ -44,10 +44,10 @@ export function useUser() {
             const userData = userDoc.data();
             // Strictly normalize roles to match UserRole type
             let normalizedRole: UserRole = 'Household';
-            const rawRole = (userData?.role || 'Household').toLowerCase();
+            const rawRole = (userData?.role || 'Household');
             
-            if (rawRole === 'admin') normalizedRole = 'Admin';
-            else if (rawRole === 'worker') normalizedRole = 'Worker';
+            if (rawRole === 'Admin') normalizedRole = 'Admin';
+            else if (rawRole === 'Worker') normalizedRole = 'Worker';
             else normalizedRole = 'Household';
 
             setUser({

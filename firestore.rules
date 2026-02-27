@@ -23,7 +23,7 @@ service cloud.firestore {
     function hasRole(role) {
       return isSignedIn() && 
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        getUserData().role.lower() == role.lower();
+        getUserData().role == role;
     }
 
     function isAdmin() {
@@ -51,36 +51,35 @@ service cloud.firestore {
 
     match /wasteRequests/{wasteRequestId} {
       // Allow list if the user filters by their ID OR is an admin
-      // Rules engine evaluates resource.data for each potential result
       allow list: if isSignedIn() && (
-        isAdmin() || 
         resource.data.householdUserId == request.auth.uid || 
-        resource.data.assignedWorkerId == request.auth.uid
+        resource.data.assignedWorkerId == request.auth.uid ||
+        isAdmin()
       );
       allow get: if isSignedIn() && (
-        isAdmin() || 
         resource.data.householdUserId == request.auth.uid || 
-        resource.data.assignedWorkerId == request.auth.uid
+        resource.data.assignedWorkerId == request.auth.uid ||
+        isAdmin()
       );
       allow create: if isSignedIn() && request.resource.data.householdUserId == request.auth.uid;
       allow update: if isSignedIn() && (
-        isAdmin() || 
         resource.data.householdUserId == request.auth.uid || 
-        resource.data.assignedWorkerId == request.auth.uid
+        resource.data.assignedWorkerId == request.auth.uid ||
+        isAdmin()
       );
       allow delete: if isAdmin();
     }
 
     match /complaints/{complaintId} {
       allow list: if isSignedIn() && (
-        isAdmin() || 
         resource.data.userId == request.auth.uid || 
-        resource.data.workerId == request.auth.uid
+        resource.data.workerId == request.auth.uid ||
+        isAdmin()
       );
       allow get: if isSignedIn() && (
-        isAdmin() || 
         resource.data.userId == request.auth.uid || 
-        resource.data.workerId == request.auth.uid
+        resource.data.workerId == request.auth.uid ||
+        isAdmin()
       );
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow update: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
@@ -88,7 +87,7 @@ service cloud.firestore {
     }
 
     match /workerDailySummaries/{summaryId} {
-      allow get, list: if isSignedIn() && (isAdmin() || resource.data.workerId == request.auth.uid);
+      allow get, list: if isSignedIn() && (resource.data.workerId == request.auth.uid || isAdmin());
       allow create, update, delete: if isAdmin();
     }
   }
