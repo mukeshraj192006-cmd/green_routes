@@ -51,14 +51,11 @@ export function LoginForm() {
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
         await updateProfile(userCredential.user, { displayName: name });
         
-        // Ensure role is TitleCase for consistency
-        const normalizedRole = role.charAt(0).toUpperCase() + role.slice(1).toLowerCase();
-
         await setDoc(doc(db, "users", userCredential.user.uid), {
           uid: userCredential.user.uid,
           name,
           email,
-          role: normalizedRole,
+          role: role, // Keep as passed (Household or Admin)
           address: address || "",
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
@@ -72,7 +69,6 @@ export function LoginForm() {
         
         if (userDoc.exists()) {
           const userData = userDoc.data();
-          // Check role loosely (case-insensitive) but normalize for the redirect logic
           if (userData.role.toLowerCase() !== role.toLowerCase()) {
             await auth.signOut();
             throw new Error(`This account is registered as a ${userData.role}. Please use the correct tab.`);
@@ -86,7 +82,6 @@ export function LoginForm() {
       let errorMessage = error.message;
       if (error.code === 'auth/invalid-credential') errorMessage = "Invalid email or password.";
       if (error.code === 'auth/email-already-in-use') errorMessage = "This email is already registered.";
-      if (error.code === 'unavailable') errorMessage = "Database is offline. Please check your internet.";
 
       toast({
         variant: "destructive",
