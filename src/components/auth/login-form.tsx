@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -17,7 +18,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
 import { useAuth, useFirestore } from "@/firebase";
-import { doc, getDoc, setDoc, collection, query, where, getDocs } from "firebase/firestore";
+import { doc, getDoc, setDoc } from "firebase/firestore";
 
 export function LoginForm() {
   const router = useRouter();
@@ -40,17 +41,21 @@ export function LoginForm() {
 
     try {
       if (role === 'worker') {
-        const workersRef = collection(db, "users");
-        const q = query(workersRef, where("role", "==", "worker"), where("workerIdNumber", "==", idNo));
-        const querySnapshot = await getDocs(q);
+        // Direct document lookup for workers using the standardized ID format
+        const workerRef = doc(db, "users", `worker_${idNo}`);
+        const workerDoc = await getDoc(workerRef);
 
-        if (querySnapshot.empty) {
+        if (!workerDoc.exists()) {
           throw new Error("Worker ID not found. Please contact your administrator.");
         }
 
-        const workerDoc = querySnapshot.docs[0];
         const workerData = workerDoc.data();
         
+        // Verify name matches (basic check for simple auth)
+        if (workerData.name.toLowerCase() !== name.toLowerCase()) {
+          throw new Error("Worker name does not match the ID provided.");
+        }
+
         // Store session for simpler worker dashboard access
         localStorage.setItem('worker_session', JSON.stringify({
           uid: workerDoc.id,
@@ -171,6 +176,13 @@ export function LoginForm() {
 
           <TabsContent value="worker">
             <form onSubmit={(e) => handleAuth(e, 'worker')} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="worker-name-login">Full Name</Label>
+                <div className="relative">
+                  <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Input id="worker-name-login" name="name" placeholder="Enter your full name" className="pl-10" required />
+                </div>
+              </div>
               <div className="space-y-2">
                 <Label htmlFor="id-no">Worker ID Number</Label>
                 <div className="relative">
