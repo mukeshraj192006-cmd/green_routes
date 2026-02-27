@@ -1,5 +1,4 @@
-
-"use client";
+'use client';
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -33,11 +32,11 @@ export function LoginForm() {
     setLoading(true);
 
     const formData = new FormData(e.currentTarget as HTMLFormElement);
-    const email = formData.get("email") as string;
+    const email = (formData.get("email") as string)?.trim();
     const password = formData.get("password") as string;
-    const name = formData.get("name") as string;
-    const address = formData.get("address") as string;
-    const idNo = formData.get("id-no") as string;
+    const name = (formData.get("name") as string)?.trim();
+    const address = (formData.get("address") as string)?.trim();
+    const idNo = (formData.get("id-no") as string)?.trim();
 
     try {
       if (role === 'worker') {
@@ -46,23 +45,25 @@ export function LoginForm() {
         const workerDoc = await getDoc(workerRef);
 
         if (!workerDoc.exists()) {
-          throw new Error("Worker ID not found. Please contact your administrator.");
+          throw new Error("Worker ID not found. Please ensure the Admin has registered you.");
         }
 
         const workerData = workerDoc.data();
         
-        // Verify name matches (basic check for simple auth)
+        // Basic check to ensure the name provided matches the registered name
         if (workerData.name.toLowerCase() !== name.toLowerCase()) {
-          throw new Error("Worker name does not match the ID provided.");
+          throw new Error("The name provided does not match our records for this ID.");
         }
 
-        // Store session for simpler worker dashboard access
-        localStorage.setItem('worker_session', JSON.stringify({
-          uid: workerDoc.id,
-          name: workerData.name,
-          workerIdNumber: workerData.workerIdNumber,
-          role: 'worker'
-        }));
+        // Store session for workers
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('worker_session', JSON.stringify({
+            uid: workerDoc.id,
+            name: workerData.name,
+            workerIdNumber: workerData.workerIdNumber,
+            role: 'worker'
+          }));
+        }
 
         toast({ title: "Namaste, " + workerData.name });
         router.push("/worker/dashboard");
@@ -90,7 +91,7 @@ export function LoginForm() {
         if (userDoc.exists()) {
           const userData = userDoc.data();
           if (userData.role !== role) {
-            throw new Error(`Invalid access. This account is registered as ${userData.role}.`);
+            throw new Error(`Invalid access. This account is registered as a ${userData.role}.`);
           }
         }
         toast({ title: "Logged in successfully" });
@@ -98,10 +99,18 @@ export function LoginForm() {
 
       router.push(role === 'admin' ? "/admin/dashboard" : "/user/dashboard");
     } catch (error: any) {
+      console.error("Auth Error:", error);
+      let errorMessage = error.message;
+      
+      // Map common Firebase errors to user-friendly messages
+      if (error.code === 'auth/invalid-credential') errorMessage = "Invalid email or password.";
+      if (error.code === 'auth/email-already-in-use') errorMessage = "This email is already registered.";
+      if (error.code === 'permission-denied') errorMessage = "Database access denied. Please try again.";
+
       toast({
         variant: "destructive",
         title: "Authentication Error",
-        description: error.message,
+        description: errorMessage,
       });
     } finally {
       setLoading(false);

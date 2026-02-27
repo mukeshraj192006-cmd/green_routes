@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -21,39 +20,64 @@ export function useUser() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Check for worker session first
-    const workerSession = localStorage.getItem('worker_session');
-    if (workerSession) {
-      try {
-        const data = JSON.parse(workerSession);
-        setUser({
-          uid: data.uid,
-          displayName: data.name,
-          email: null,
-          role: 'worker',
-          workerIdNumber: data.workerIdNumber,
-        });
-        setLoading(false);
-      } catch (e) {
-        localStorage.removeItem('worker_session');
+    // 1. Initial check for worker session (SSR Safe)
+    const checkWorkerSession = () => {
+      if (typeof window === 'undefined') return null;
+      const session = localStorage.getItem('worker_session');
+      if (session) {
+        try {
+          return JSON.parse(session);
+        } catch (e) {
+          localStorage.removeItem('worker_session');
+        }
       }
+      return null;
+    };
+
+    const workerData = checkWorkerSession();
+    if (workerData) {
+      setUser({
+        uid: workerData.uid,
+        displayName: workerData.name,
+        email: null,
+        role: 'worker',
+        workerIdNumber: workerData.workerIdNumber,
+      });
+      setLoading(false);
     }
 
+    // 2. Firebase Auth listener
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
-        // If we have a firebase user, they take precedence (Admin/Household)
-        const userDoc = await getDoc(doc(db, "users", firebaseUser.uid));
-        const userData = userDoc.data();
-        
-        setUser({
-          uid: firebaseUser.uid,
-          displayName: firebaseUser.displayName || userData?.name || 'User',
-          email: firebaseUser.email,
-          role: userData?.role || 'household',
-        });
-        localStorage.removeItem('worker_session'); // Clear worker session if real auth exists
-      } else if (!localStorage.getItem('worker_session')) {
-        setUser(null);
+        try {
+          const userDoc = await getDoc(doc(db, "users", firebaseUser.uid));
+          if (userDoc.exists()) {
+            const userData = userDoc.data();
+            setUser({
+              uid: firebaseUser.uid,
+              displayName: firebaseUser.displayName || userData?.name || 'User',
+              email: firebaseUser.email,
+              role: userData?.role || 'household',
+            });
+            // If real auth exists, clear worker session
+            localStorage.removeItem('worker_session');
+          } else {
+            // Fallback for new users or missing profiles
+            setUser({
+              uid: firebaseUser.uid,
+              displayName: firebaseUser.displayName || 'New User',
+              email: firebaseUser.email,
+              role: 'household',
+            });
+          }
+        } catch (error) {
+          console.error("Error fetching user profile:", error);
+        }
+      } else {
+        // Only clear if no worker session exists
+        if (!localStorage.getItem('worker_session')) {
+          setUser(null);
+        }
       }
       setLoading(false);
     });
@@ -62,7 +86,9 @@ export function useUser() {
   }, [auth, db]);
 
   const logout = async () => {
-    localStorage.removeItem('worker_session');
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('worker_session');
+    }
     await auth.signOut();
     setUser(null);
   };
