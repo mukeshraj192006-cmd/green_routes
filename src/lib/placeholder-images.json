@@ -1,3 +1,10 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "login-background",
+      "description": "A clean, green park with a winding path, representing a clean city.",
+      "imageUrl": "https://images.unsplash.com/photo-1474199882677-338bb810f284?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw5fHxjbGVhbiUyMHBhcmt8ZW58MHx8fHwxNzcyMjAyODUxfDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "clean park"
+    }
+  ]
 }
