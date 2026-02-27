@@ -17,31 +17,51 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Siren, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useUser, useFirestore } from '@/firebase';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 
 export function ComplaintDialog({ requestId, children }: { requestId?: string, children: React.ReactNode }) {
+  const { user } = useUser();
+  const firestore = useFirestore();
   const [loading, setLoading] = useState(false);
   const [description, setDescription] = useState("");
+  const [open, setOpen] = useState(false);
   const { toast } = useToast();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!firestore || !user) return;
     setLoading(true);
     
-    // Simulate Firestore write
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      await addDoc(collection(firestore, 'complaints'), {
+        userId: user.uid,
+        userName: user.displayName || 'User',
+        requestId: requestId || null,
+        description,
+        timestamp: new Date().toISOString(),
+        status: 'Pending',
+      });
+
       toast({
         title: "Complaint Filed",
         description: "Our admin team will review this shortly.",
       });
       setDescription("");
-      // Using document.dispatchEvent as a simple way to close dialog if needed, 
-      // but DialogClose handles it better.
-    }, 1000);
+      setOpen(false);
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Submission Error",
+        description: "Could not file complaint. Please try again.",
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
@@ -70,9 +90,7 @@ export function ComplaintDialog({ requestId, children }: { requestId?: string, c
             </p>
           )}
           <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="secondary">Cancel</Button>
-            </DialogClose>
+            <Button type="button" variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
             <Button type="submit" variant="destructive" disabled={loading}>
               {loading ? <Loader2 className="animate-spin h-4 w-4 mr-2" /> : null}
               Submit Complaint

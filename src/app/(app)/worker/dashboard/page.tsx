@@ -1,30 +1,53 @@
 
 "use client";
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { WorkerTaskMap } from '@/components/worker/worker-task-map';
 import { TaskListSimple } from '@/components/worker/task-list-simple';
 import { TasksOverview } from '@/components/worker/tasks-overview';
-import { mockRequests } from '@/lib/data';
+import { useCollection, useUser, useFirestore } from '@/firebase';
+import { collection, query, where, orderBy } from 'firebase/firestore';
+import { CollectionRequest } from '@/lib/types';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Map as MapIcon, List } from 'lucide-react';
+import { Map as MapIcon, List, Loader2 } from 'lucide-react';
 
 export default function WorkerDashboardPage() {
+  const { user } = useUser();
+  const firestore = useFirestore();
   const [view, setView] = useState<'map' | 'list'>('map');
 
-  const assignedTasks = mockRequests.filter(
-    (r) => r.assignedWorkerId === 'worker-002' && (r.status === 'Assigned' || r.status === 'Pending')
-  );
+  const tasksQuery = useMemo(() => {
+    if (!firestore || !user) return null;
+    return query(
+      collection(firestore, 'requests'),
+      where('workerId', '==', user.uid),
+      orderBy('timestamp', 'desc')
+    );
+  }, [firestore, user]);
 
-  const completedTasks = mockRequests.filter(
-    (r) => r.assignedWorkerId === 'worker-002' && r.status === 'Collected'
-  ).length;
+  const { data: requests, loading } = useCollection<CollectionRequest>(tasksQuery);
+
+  const assignedTasks = useMemo(() => {
+    return requests?.filter((r) => r.status === 'Assigned' || r.status === 'Pending') || [];
+  }, [requests]);
+
+  const completedTasksCount = useMemo(() => {
+    return requests?.filter((r) => r.status === 'Collected').length || 0;
+  }, [requests]);
   
-  const totalTasks = assignedTasks.length + completedTasks;
+  const totalTasksCount = (requests?.length || 0);
+
+  if (loading) {
+    return (
+      <div className="flex h-96 items-center justify-center">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4 max-w-4xl mx-auto pb-24 md:pb-6">
-      <TasksOverview completed={completedTasks} total={totalTasks} />
+      <TasksOverview completed={completedTasksCount} total={totalTasksCount} />
       
       <div className="flex items-center justify-between px-2">
         <h2 className="font-headline text-xl font-bold">Today's Jobs</h2>

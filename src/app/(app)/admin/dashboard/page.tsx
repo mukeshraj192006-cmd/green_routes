@@ -1,49 +1,76 @@
+
+"use client";
+
+import { useMemo } from 'react';
 import { StatCard } from '@/components/admin/stat-card';
 import { ComplaintsTable } from '@/components/admin/complaints-table';
 import { WorkerMap } from '@/components/admin/worker-map';
 import { PerformanceChart } from '@/components/admin/performance-chart';
 import { RouteOptimizerCard } from '@/components/admin/route-optimizer-card';
-import { mockRequests, mockComplaints, mockWorkers } from '@/lib/data';
+import { useCollection, useFirestore } from '@/firebase';
+import { collection, query, orderBy, limit } from 'firebase/firestore';
+import { CollectionRequest, Complaint, Worker } from '@/lib/types';
 import {
   Activity,
   CheckCircle2,
   ListTodo,
   Users,
+  Loader2,
 } from 'lucide-react';
 
 export default function AdminDashboardPage() {
-  const totalRequests = mockRequests.length;
-  const completed = mockRequests.filter((r) => r.status === 'Collected').length;
-  const pending = mockRequests.filter(
-    (r) => r.status === 'Pending' || r.status === 'Assigned'
-  ).length;
-  const workerAttendance = mockWorkers.filter(
-    (w) => w.attendance === 'Present'
-  ).length;
+  const firestore = useFirestore();
+
+  const requestsQuery = useMemo(() => collection(firestore, 'requests'), [firestore]);
+  const complaintsQuery = useMemo(() => query(collection(firestore, 'complaints'), orderBy('timestamp', 'desc'), limit(10)), [firestore]);
+  const workersQuery = useMemo(() => collection(firestore, 'users'), [firestore]);
+
+  const { data: requests, loading: requestsLoading } = useCollection<CollectionRequest>(requestsQuery);
+  const { data: complaints, loading: complaintsLoading } = useCollection<Complaint>(complaintsQuery);
+  const { data: users, loading: usersLoading } = useCollection<any>(workersQuery);
+
+  const workers = useMemo(() => users?.filter(u => u.role === 'worker') || [], [users]);
+
+  const stats = useMemo(() => {
+    if (!requests) return { total: 0, completed: 0, pending: 0 };
+    return {
+      total: requests.length,
+      completed: requests.filter(r => r.status === 'Collected').length,
+      pending: requests.filter(r => r.status === 'Pending' || r.status === 'Assigned').length,
+    };
+  }, [requests]);
+
+  if (requestsLoading || complaintsLoading || usersLoading) {
+    return (
+      <div className="flex h-96 items-center justify-center">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-6">
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          title="Total Requests Today"
-          value={totalRequests.toString()}
+          title="Total Requests"
+          value={stats.total.toString()}
           icon={ListTodo}
         />
         <StatCard
-          title="Completed Collections"
-          value={completed.toString()}
+          title="Completed"
+          value={stats.completed.toString()}
           icon={CheckCircle2}
           color="text-primary"
         />
         <StatCard
-          title="Pending Requests"
-          value={pending.toString()}
+          title="Pending"
+          value={stats.pending.toString()}
           icon={Activity}
           color="text-destructive"
         />
         <StatCard
-          title="Worker Attendance"
-          value={`${workerAttendance}/${mockWorkers.length}`}
+          title="Workers Active"
+          value={workers.length.toString()}
           icon={Users}
         />
       </div>
@@ -52,12 +79,12 @@ export default function AdminDashboardPage() {
           <PerformanceChart />
         </div>
         <div className="lg:col-span-2">
-           <WorkerMap workers={mockWorkers} />
+           <WorkerMap workers={workers as any[]} />
         </div>
       </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         <div className="lg:col-span-3">
-          <ComplaintsTable complaints={mockComplaints} />
+          <ComplaintsTable complaints={complaints || []} />
         </div>
         <div className="lg:col-span-2">
           <RouteOptimizerCard />
