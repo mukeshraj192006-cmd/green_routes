@@ -1,0 +1,81 @@
+
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Information about a user, including their role (household, admin, worker).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["household", "admin", "worker"] },
+        "workerIdNumber": { "type": "string", "description": "Unique ID number for garbage collectors." },
+        "address": { "type": "string" },
+        "location": {
+          "type": "object",
+          "properties": {
+            "latitude": { "type": "number" },
+            "longitude": { "type": "number" }
+          }
+        }
+      },
+      "required": ["uid", "role", "name"]
+    },
+    "CollectionRequest": {
+      "title": "Collection Request",
+      "description": "A request for waste collection from a household.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "address": { "type": "string" },
+        "wasteType": { "type": "string", "enum": ["Wet Waste", "Dry Waste", "Plastic", "Medical", "Other"] },
+        "status": { "type": "string", "enum": ["Pending", "Assigned", "Collected", "Rejected"] },
+        "workerId": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "location": {
+          "type": "object",
+          "properties": {
+            "latitude": { "type": "number" },
+            "longitude": { "type": "number" }
+          }
+        },
+        "rejectionReason": { "type": "string" }
+      },
+      "required": ["userId", "wasteType", "status", "timestamp"]
+    },
+    "Complaint": {
+      "title": "Complaint",
+      "description": "A complaint filed by a household user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "requestId": { "type": "string" },
+        "description": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["Pending", "Resolved"] }
+      },
+      "required": ["userId", "description", "status", "timestamp"]
+    }
+  },
+  "auth": {
+    "providers": ["password"]
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Store user profiles."
+    },
+    "/requests/{requestId}": {
+      "schema": "CollectionRequest",
+      "description": "Store waste collection requests."
+    },
+    "/complaints/{complaintId}": {
+      "schema": "Complaint",
+      "description": "Store user complaints."
+    }
+  }
+}
