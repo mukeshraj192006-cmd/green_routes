@@ -1,3 +1,4 @@
+
 'use client';
 import { usePathname } from 'next/navigation';
 import { SidebarTrigger } from '@/components/ui/sidebar';
@@ -17,9 +18,11 @@ export function AppHeader() {
   return (
     <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b bg-background/80 px-4 backdrop-blur-sm md:px-6">
       <div className="md:hidden">
+        {/* On mobile, we keep the trigger for user/worker profile or secondary settings if needed, 
+            but the primary nav is now at the bottom. For Admin, it's essential. */}
         <SidebarTrigger />
       </div>
-      <h1 className="font-headline text-xl font-semibold md:text-2xl">
+      <h1 className="font-headline text-lg font-semibold md:text-2xl">
         {title}
       </h1>
       <div className="ml-auto">
