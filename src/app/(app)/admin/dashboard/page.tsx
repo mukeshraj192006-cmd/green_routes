@@ -22,10 +22,10 @@ export default function AdminDashboardPage() {
   const { user, loading: userLoading } = useUser();
   const firestore = useFirestore();
 
-  // STRICT GUARD: Admin Dashboard requires explicit 'Admin' role.
+  // Guard against unauthenticated or non-admin access
   const isAdmin = useMemo(() => user?.role === 'Admin', [user?.role]);
 
-  // Queries are only built if the user is definitively an Admin.
+  // Use defensive queries that only build when the user is confirmed as Admin
   const requestsQuery = useMemoFirebase(() => {
     if (!firestore || !isAdmin) return null;
     return query(collection(firestore, 'wasteRequests'), limit(100));
