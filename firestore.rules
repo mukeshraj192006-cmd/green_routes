@@ -14,7 +14,7 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Safe role check that doesn't crash if the user document doesn't exist
+    // Safe role check that handles missing user documents gracefully
     function hasRole(role) {
       let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
       return isSignedIn() && exists(userPath) && get(userPath).data.role == role;
@@ -44,11 +44,12 @@ service cloud.firestore {
       );
 
       // List operations (Queries)
-      // IMPORTANT: Non-admins MUST filter their queries by householdId or assignedCollectorId
+      // Non-admins MUST filter their queries by householdId or assignedCollectorId
+      // Root-level listing (without filters) is ONLY allowed for Admins
       allow list: if isSignedIn() && (
         isAdmin() || 
-        resource.data.householdId == request.auth.uid || 
-        resource.data.assignedCollectorId == request.auth.uid
+        (resource.data.householdId == request.auth.uid) || 
+        (resource.data.assignedCollectorId == request.auth.uid)
       );
 
       // Only collectors or admins can update status/details

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   Card,
   CardContent,
@@ -29,7 +29,7 @@ export function RouteOptimizerCard() {
   const firestore = useFirestore();
   const { user } = useUser();
 
-  const isAdmin = user?.role === 'Admin';
+  const isAdmin = useMemo(() => user?.role === 'Admin', [user?.role]);
 
   const requestsQuery = useMemoFirebase(() => {
     if (!firestore || !isAdmin) return null;

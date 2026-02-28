@@ -22,8 +22,8 @@ export default function AdminDashboardPage() {
   const { user, loading: userLoading } = useUser();
   const firestore = useFirestore();
 
-  // STRICT GUARD: Match TitleCase role
-  const isAdmin = user?.role === 'Admin';
+  // STRICT GUARD: Match TitleCase role and ensure stable dependency
+  const isAdmin = useMemo(() => user?.role === 'Admin', [user?.role]);
 
   const requestsQuery = useMemoFirebase(() => {
     if (!firestore || !isAdmin) return null;
