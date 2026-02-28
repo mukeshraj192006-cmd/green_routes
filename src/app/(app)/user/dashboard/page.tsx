@@ -22,8 +22,7 @@ export default function UserDashboardPage() {
   const { user, loading: userLoading } = useUser();
   const firestore = useFirestore();
 
-  // STRICT GUARD: Household Dashboard requires explicit 'Household' role.
-  // The query MUST include 'householdId' filter to satisfy Security Rules for non-admins.
+  // Households must query only their own requests to satisfy security rules.
   const requestsQuery = useMemoFirebase(() => {
     if (!firestore || !user?.uid || user.role !== 'Household') return null;
     return query(
@@ -34,7 +33,7 @@ export default function UserDashboardPage() {
     );
   }, [firestore, user?.uid, user?.role]);
 
-  const { data: requests, loading: requestsLoading } = useCollection<CollectionRequest>(requestsQuery);
+  const { data: requests, isLoading: requestsLoading } = useCollection<CollectionRequest>(requestsQuery);
 
   const activeRequest = useMemo(() => {
     return requests?.find((r) => r.status === 'Assigned' || r.status === 'Pending');

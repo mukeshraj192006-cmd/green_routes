@@ -28,13 +28,8 @@ export function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [isRegister, setIsRegister] = useState(false);
 
-  // Redirect if logged in, but we'll show a UI first to allow switching
-  useEffect(() => {
-    if (!userLoading && currentUser) {
-      // No auto-redirect here to allow users to sign out if they need to switch accounts
-      // unless they explicitly want to go to dashboard.
-    }
-  }, [currentUser, userLoading]);
+  // Redirect logic is removed to allow users to sign out and switch accounts.
+  // We explicitly show a "Continue" button if they want to proceed with current session.
 
   const handleAuth = async (e: React.FormEvent, role: 'Household' | 'Admin') => {
     e.preventDefault();
@@ -63,11 +58,11 @@ export function LoginForm() {
         });
 
         toast({ title: "Account created successfully!" });
+        // Redirection happens via state change and user click, or we can push directly
         router.push(role === 'Admin' ? "/admin/dashboard" : "/user/dashboard");
       } else {
         await signInWithEmailAndPassword(auth, email, password);
         toast({ title: "Logged in successfully" });
-        // The redirection will be handled by the user clicking 'Continue' or via hook logic elsewhere
       }
     } catch (error: any) {
       toast({
@@ -134,30 +129,39 @@ export function LoginForm() {
     );
   }
 
-  // UI for when a user is already logged in (fixing the "straightly logs to ajith" issue)
+  // If a user is already signed in, show a different UI to avoid "stuck on Ajith" issue
   if (currentUser) {
     return (
       <Card className="z-10 mt-8 w-full max-w-md shadow-2xl bg-background/95 backdrop-blur">
         <CardHeader className="text-center">
-          <CardTitle className="font-headline text-2xl">Already Signed In</CardTitle>
+          <CardTitle className="font-headline text-2xl">Namaste, {currentUser.displayName || currentUser.email}</CardTitle>
           <CardDescription>
-            You are currently logged in as <strong>{currentUser.displayName || currentUser.email}</strong> ({currentUser.role})
+            You are currently signed in as a <strong>{currentUser.role}</strong>.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex flex-col gap-3">
             <Button 
+              size="lg"
               onClick={() => {
                 if (currentUser.role === 'Admin') router.push("/admin/dashboard");
                 else if (currentUser.role === 'Worker') router.push("/worker/dashboard");
                 else router.push("/user/dashboard");
               }} 
-              className="h-12 text-lg"
+              className="h-14 text-lg font-bold"
             >
               Continue to Dashboard
             </Button>
+            <div className="relative py-4">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-background px-2 text-muted-foreground">Or switch account</span>
+              </div>
+            </div>
             <Button variant="outline" onClick={handleLogout} className="h-12 text-destructive border-destructive/20 hover:bg-destructive/10">
-              <LogOut className="mr-2 h-4 w-4" /> Sign Out to Switch Account
+              <LogOut className="mr-2 h-4 w-4" /> Sign Out
             </Button>
           </div>
         </CardContent>

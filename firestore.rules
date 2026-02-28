@@ -2,70 +2,63 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper function to check if user is signed in
+    // Helper: Is user signed in?
     function isSignedIn() {
       return request.auth != null;
     }
 
-    // Helper to get user document
-    function getUserData() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-    }
-
-    // Helper to check if user is an Admin
-    function isAdmin() {
-      return isSignedIn() && getUserData().role == 'Admin';
+    // Helper: Check if a user has a specific role (requires a document read)
+    function hasRole(role) {
+      return isSignedIn() && 
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
     }
 
     // --- Users Collection ---
     match /users/{userId} {
-      // Users can read any profile (to see names/ids), but only write their own or if Admin
+      // Users can read any profile, but only write their own or if Admin
       allow read: if isSignedIn();
-      allow write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow write: if isSignedIn() && (request.auth.uid == userId || hasRole('Admin'));
     }
 
     // --- Waste Requests Collection ---
     match /wasteRequests/{requestId} {
-      // Anyone signed in can create a request (typically Households)
-      allow create: if isSignedIn();
+      // Create: Household can create their own request
+      allow create: if isSignedIn() && request.resource.data.householdId == request.auth.uid;
 
-      // Read access (get/list):
-      // 1. Admins can see everything
-      // 2. Households can see their own requests (resource.data.householdId)
-      // 3. Workers can see requests assigned to them (resource.data.assignedCollectorId)
+      // Read: 
+      // 1. Admins (global list and get)
+      // 2. Household (only their own)
+      // 3. Worker (only their assigned)
       allow read: if isSignedIn() && (
-        isAdmin() ||
+        hasRole('Admin') ||
         request.auth.uid == resource.data.householdId ||
         request.auth.uid == resource.data.assignedCollectorId
       );
 
-      // Update access:
-      // 1. Admins
-      // 2. Assigned workers (to mark as collected)
+      // Update: Admin or assigned worker
       allow update: if isSignedIn() && (
-        isAdmin() ||
+        hasRole('Admin') ||
         request.auth.uid == resource.data.assignedCollectorId
       );
 
-      // Delete access: Admin only
-      allow delete: if isAdmin();
+      // Delete: Admin only
+      allow delete: if hasRole('Admin');
     }
 
     // --- Complaints Collection ---
     match /complaints/{complaintId} {
-      // Households can see their own complaints, Admins see all
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow read: if isSignedIn() && (
-        isAdmin() ||
+        hasRole('Admin') ||
         request.auth.uid == resource.data.userId
       );
-      
-      allow create: if isSignedIn();
-      allow update, delete: if isAdmin();
+      allow update, delete: if hasRole('Admin');
     }
     
-    // Global fallback: Deny all by default, allow Admin for everything else
+    // Global fallback: Deny all by default
     match /{document=**} {
-      allow read, write: if isAdmin();
+      allow read, write: if hasRole('Admin');
     }
   }
 }
