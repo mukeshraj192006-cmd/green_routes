@@ -66,16 +66,15 @@ export function useCollection<T = any>(
     const auth = getAuth();
     let unsubscribeSnapshot: (() => void) | null = null;
     
-    // Auth Guard: We wait for the auth state, but in dev mode with open rules,
-    // we can proceed even if not logged in.
-    const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
-      // If we are already listening to the same target, don't restart.
+    // In OPEN development mode, we don't necessarily need to wait for auth.
+    // However, to be safe and consistent with standard patterns, we'll start
+    // the listener but ensure it can be cleaned up correctly.
+    const startListener = () => {
       if (unsubscribeSnapshot) return;
 
       setIsLoading(true);
       setError(null);
 
-      // Start the Firestore real-time listener
       unsubscribeSnapshot = onSnapshot(
         memoizedTargetRefOrQuery,
         (snapshot: QuerySnapshot<DocumentData>) => {
@@ -106,11 +105,13 @@ export function useCollection<T = any>(
           errorEmitter.emit('permission-error', contextualError);
         }
       );
-    });
+    };
+
+    // We start the listener immediately in dev-open mode to ensure UI populates fast.
+    startListener();
 
     // Cleanup listeners on unmount or target change
     return () => {
-      unsubscribeAuth();
       if (unsubscribeSnapshot) {
         unsubscribeSnapshot();
       }

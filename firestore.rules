@@ -1,9 +1,9 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // DEVELOPMENT ONLY: Allow unrestricted read and write access to all documents.
-    // This resolves all "Missing or insufficient permissions" errors for UI development.
-    // WARNING: Secure these rules before production deployment.
+    // EMERGENCY DEVELOPMENT MODE: Allow unrestricted public read and write access.
+    // This bypasses all "Missing or insufficient permissions" errors for UI development.
+    // WARNING: Secure these rules strictly before moving to production.
     match /{document=**} {
       allow read, write: if true;
     }
