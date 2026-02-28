@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { IdCard, User, Mail, Lock, Loader2, MapPin, HardHat, LogOut, ChevronRight, AlertCircle } from "lucide-react";
+import { IdCard, User, Mail, Lock, Loader2, MapPin, HardHat, LogOut, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -60,6 +60,7 @@ export function LoginForm() {
       } else {
         await signInWithEmailAndPassword(auth, email, password);
         toast({ title: "Logged in successfully" });
+        // Let the useEffect in various pages handle the role-based redirect
       }
     } catch (error: any) {
       toast({
@@ -120,7 +121,7 @@ export function LoginForm() {
 
   if (userLoading) {
     return (
-      <Card className="z-10 mt-8 w-full max-w-md shadow-2xl bg-background/95 backdrop-blur flex items-center justify-center p-12">
+      <Card className="z-10 mt-8 w-full max-w-md shadow-2xl bg-background/95 backdrop-blur flex items-center justify-center p-12 border-t-4 border-primary">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </Card>
     );
@@ -136,36 +137,42 @@ export function LoginForm() {
       </CardHeader>
       <CardContent>
         {currentUser && (
-          <div className="mb-6">
+          <div className="mb-6 space-y-4">
             <Alert className="bg-primary/5 border-primary/20">
               <User className="h-4 w-4 text-primary" />
               <AlertTitle>Active Session Detected</AlertTitle>
-              <AlertDescription className="flex flex-col gap-2 mt-2">
-                <p>You are signed in as <strong>{currentUser.displayName}</strong> ({currentUser.role}).</p>
-                <div className="flex gap-2">
-                  <Button 
-                    size="sm" 
-                    className="flex-1"
-                    onClick={() => {
-                      if (currentUser.role === 'Admin') router.push("/admin/dashboard");
-                      else if (currentUser.role === 'Worker') router.push("/worker/dashboard");
-                      else router.push("/user/dashboard");
-                    }}
-                  >
-                    Continue <ChevronRight className="ml-1 h-4 w-4" />
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={handleLogout} className="text-destructive">
-                    <LogOut className="mr-1 h-4 w-4" /> Sign Out
-                  </Button>
+              <AlertDescription className="mt-2">
+                <p>You are currently signed in as:</p>
+                <div className="mt-1 p-2 bg-background rounded border font-medium text-sm">
+                  {currentUser.displayName} <span className="text-muted-foreground ml-1">({currentUser.role})</span>
                 </div>
               </AlertDescription>
             </Alert>
-            <div className="relative my-6">
+            <div className="grid grid-cols-2 gap-2">
+              <Button 
+                variant="outline"
+                className="w-full text-destructive border-destructive/20 hover:bg-destructive/10"
+                onClick={handleLogout}
+              >
+                <LogOut className="mr-2 h-4 w-4" /> Sign Out
+              </Button>
+              <Button 
+                className="w-full shadow-md"
+                onClick={() => {
+                  if (currentUser.role === 'Admin') router.push("/admin/dashboard");
+                  else if (currentUser.role === 'Worker') router.push("/worker/dashboard");
+                  else router.push("/user/dashboard");
+                }}
+              >
+                Continue <ChevronRight className="ml-1 h-4 w-4" />
+              </Button>
+            </div>
+            <div className="relative">
               <div className="absolute inset-0 flex items-center">
                 <span className="w-full border-t" />
               </div>
               <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-background px-2 text-muted-foreground">Or switch account</span>
+                <span className="bg-background px-2 text-muted-foreground">Or sign in with another account</span>
               </div>
             </div>
           </div>
@@ -212,14 +219,14 @@ export function LoginForm() {
                   <Input id="household-password" name="password" type="password" className="pl-10" required />
                 </div>
               </div>
-              <Button type="submit" className="w-full h-11" disabled={loading}>
+              <Button type="submit" className="w-full h-11 shadow-sm" disabled={loading}>
                 {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <User className="mr-2 h-4 w-4" />}
                 {isRegister ? "Create Account" : "Login"}
               </Button>
               <button
                 type="button"
                 onClick={() => setIsRegister(!isRegister)}
-                className="w-full text-center text-sm text-primary hover:underline"
+                className="w-full text-center text-sm text-primary hover:underline font-medium"
               >
                 {isRegister ? "Already have an account? Login" : "Don't have an account? Register"}
               </button>
@@ -242,7 +249,7 @@ export function LoginForm() {
                   <Input id="admin-password" name="password" type="password" className="pl-10" required />
                 </div>
               </div>
-              <Button type="submit" className="w-full h-11" disabled={loading}>
+              <Button type="submit" className="w-full h-11 shadow-sm" disabled={loading}>
                 {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <User className="mr-2 h-4 w-4" />}
                 Admin Login
               </Button>
@@ -265,7 +272,7 @@ export function LoginForm() {
                   <Input id="id-no" name="id-no" placeholder="MG-XXXX" className="pl-10" required />
                 </div>
               </div>
-              <Button type="submit" variant="secondary" className="w-full h-12 text-lg font-bold" disabled={loading}>
+              <Button type="submit" variant="secondary" className="w-full h-12 text-lg font-bold shadow-md" disabled={loading}>
                 {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <HardHat className="mr-2 h-4 w-4" />}
                 ENTER DASHBOARD
               </Button>

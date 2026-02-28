@@ -28,20 +28,18 @@ service cloud.firestore {
 
       // Get: Allow if owner, assigned collector, or admin
       allow get: if isSignedIn() && (
-        hasRole('Admin') ||
         resource.data.householdId == request.auth.uid ||
-        resource.data.assignedCollectorId == request.auth.uid
+        resource.data.assignedCollectorId == request.auth.uid ||
+        hasRole('Admin')
       );
 
       // List: Crucial for collection-level queries.
       // Firestore requires queries to be filtered to match these conditions.
+      // Checking ownership fields first allows filtered queries to pass even if role propagation is slow.
       allow list: if isSignedIn() && (
-        hasRole('Admin') ||
-        request.query.limit <= 100 && (
-          // The query MUST include a filter for either householdId or assignedCollectorId
-          // matching the user's UID to satisfy these conditions.
-          true // The query filters themselves are validated against document-level data
-        )
+        resource.data.householdId == request.auth.uid ||
+        resource.data.assignedCollectorId == request.auth.uid ||
+        hasRole('Admin')
       );
 
       // Update: Admin or assigned worker
