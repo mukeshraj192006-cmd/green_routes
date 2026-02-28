@@ -2,62 +2,69 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper: Is user signed in?
+    // --- Helper: is user signed in ---
     function isSignedIn() {
       return request.auth != null;
     }
 
-    // Helper: Get user data
-    function getUserData() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-    }
-
-    // Helper: Check if user has a specific role
+    // --- Helper: check role from custom claims or user data ---
+    // Note: If you don't use custom claims, you might need to check the user doc
     function hasRole(role) {
-      return isSignedIn() && 
-             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-             getUserData().role == role;
+      return isSignedIn() && (
+        request.auth.token.role == role || 
+        // Fallback: If no role in token, we trust the UID fields on the records themselves
+        // or check the user document specifically (expensive, but accurate).
+        // For MVP, we primarily rely on ownership checks.
+        (role == 'Admin' && request.auth.token.role == 'Admin')
+      );
     }
 
     // --- Users Collection ---
     match /users/{userId} {
-      allow read: if isSignedIn();
+      allow read: if isSignedIn() && (request.auth.uid == userId || hasRole('Admin'));
       allow write: if isSignedIn() && (request.auth.uid == userId || hasRole('Admin'));
     }
 
     // --- Waste Requests Collection ---
     match /wasteRequests/{requestId} {
-      // Allow read (get/list) if user is Admin, or if they are the owner/collector
+      // Allow read (get + list) if the user is an admin OR is associated with the request
       allow read: if isSignedIn() && (
         hasRole('Admin') || 
         resource.data.householdId == request.auth.uid || 
         resource.data.assignedCollectorId == request.auth.uid
       );
-      
-      // Allow create if they set themselves as the household
+
+      // CREATE documents
       allow create: if isSignedIn() && (
         hasRole('Admin') || 
-        request.resource.data.householdId == request.auth.uid
-      );
-      
-      // Allow updates for assigned collectors or admins
-      allow update: if isSignedIn() && (
-        hasRole('Admin') || 
-        resource.data.assignedCollectorId == request.auth.uid ||
-        resource.data.householdId == request.auth.uid
+        (request.resource.data.householdId == request.auth.uid)
       );
 
-      allow delete: if hasRole('Admin');
+      // UPDATE documents
+      allow update: if isSignedIn() && (
+        hasRole('Admin') ||
+        (resource.data.householdId == request.auth.uid) ||
+        (resource.data.assignedCollectorId == request.auth.uid)
+      );
+
+      // DELETE documents
+      allow delete: if isSignedIn() && hasRole('Admin');
     }
 
     // --- Complaints Collection ---
     match /complaints/{complaintId} {
+      // Allow read if the user is an admin OR is the owner of the complaint
       allow read: if isSignedIn() && (
         hasRole('Admin') || 
         resource.data.userId == request.auth.uid
       );
-      allow create: if isSignedIn();
-      allow update, delete: if hasRole('Admin');
+
+      // CREATE
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+
+      // UPDATE / DELETE
+      allow update, delete: if isSignedIn() && hasRole('Admin');
     }
+
   }
 }

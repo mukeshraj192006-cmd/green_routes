@@ -141,16 +141,16 @@ export function LoginForm() {
           <div className="mb-6 space-y-4">
             <Alert className="bg-primary/5 border-primary/20">
               <ShieldCheck className="h-4 w-4 text-primary" />
-              <AlertTitle className="font-bold">Active Session Detected</AlertTitle>
+              <AlertTitle className="font-bold text-primary">Active Session Detected</AlertTitle>
               <AlertDescription className="mt-2">
-                <p>You are currently signed in as:</p>
+                <p className="text-sm text-muted-foreground">You are currently signed in as:</p>
                 <div className="mt-2 p-3 bg-background rounded-md border shadow-sm font-semibold flex items-center justify-between">
-                  <span>{currentUser.displayName}</span>
-                  <span className="text-xs px-2 py-0.5 bg-primary/10 text-primary rounded-full">{currentUser.role}</span>
+                  <span className="truncate mr-2">{currentUser.displayName || currentUser.email}</span>
+                  <span className="text-xs px-2 py-0.5 bg-primary/10 text-primary rounded-full shrink-0">{currentUser.role}</span>
                 </div>
               </AlertDescription>
             </Alert>
-            <div className="grid grid-cols-1 gap-2">
+            <div className="grid grid-cols-1 gap-3">
               <Button 
                 className="w-full h-11 font-bold shadow-md"
                 onClick={() => {
@@ -163,7 +163,7 @@ export function LoginForm() {
               </Button>
               <Button 
                 variant="outline"
-                className="w-full text-destructive border-destructive/20 hover:bg-destructive/10"
+                className="w-full text-destructive border-destructive/20 hover:bg-destructive/10 h-11"
                 onClick={handleLogout}
                 disabled={loading}
               >
