@@ -25,7 +25,8 @@ export default function AdminDashboardPage() {
   // Guard against unauthenticated or non-admin access
   const isAdmin = useMemo(() => user?.role === 'Admin', [user?.role]);
 
-  // Use defensive queries that only build when the user is confirmed as Admin
+  // STRICT GUARD: Match TitleCase role and ensure query only builds for admins.
+  // The query MUST NOT be created unless isAdmin is true.
   const requestsQuery = useMemoFirebase(() => {
     if (!firestore || !isAdmin) return null;
     return query(collection(firestore, 'wasteRequests'), limit(100));

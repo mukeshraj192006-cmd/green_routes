@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { IdCard, User, Mail, Lock, Loader2, MapPin, HardHat } from "lucide-react";
+import { IdCard, User, Mail, Lock, Loader2, MapPin, HardHat, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -24,15 +24,20 @@ export function LoginForm() {
   const { toast } = useToast();
   const auth = useAuth();
   const db = useFirestore();
-  const { user: currentUser, loading: userLoading } = useUser();
+  const { user: currentUser, loading: userLoading, logout } = useUser();
   const [loading, setLoading] = useState(false);
   const [isRegister, setIsRegister] = useState(false);
 
+  // Auto-redirect only if the user is confirmed and we aren't loading
   useEffect(() => {
     if (!userLoading && currentUser) {
-      if (currentUser.role === 'Admin') router.push("/admin/dashboard");
-      else if (currentUser.role === 'Worker') router.push("/worker/dashboard");
-      else router.push("/user/dashboard");
+      // Small delay to allow user to see the "Log out" option if they want to switch
+      const timer = setTimeout(() => {
+        if (currentUser.role === 'Admin') router.push("/admin/dashboard");
+        else if (currentUser.role === 'Worker') router.push("/worker/dashboard");
+        else router.push("/user/dashboard");
+      }, 1500);
+      return () => clearTimeout(timer);
     }
   }, [currentUser, userLoading, router]);
 
@@ -51,14 +56,11 @@ export function LoginForm() {
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
         await updateProfile(userCredential.user, { displayName: name });
         
-        // Ensure role is exactly TitleCase for Security Rules compatibility
-        const normalizedRole = role === 'Admin' ? 'Admin' : 'Household';
-        
         await setDoc(doc(db, "users", userCredential.user.uid), {
           uid: userCredential.user.uid,
           name,
           email,
-          role: normalizedRole,
+          role: role,
           address: address || "",
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
@@ -71,14 +73,10 @@ export function LoginForm() {
         toast({ title: "Logged in successfully" });
       }
     } catch (error: any) {
-      let errorMessage = error.message;
-      if (error.code === 'auth/invalid-credential') errorMessage = "Invalid email or password.";
-      if (error.code === 'auth/email-already-in-use') errorMessage = "This email is already registered.";
-
       toast({
         variant: "destructive",
         title: "Authentication Error",
-        description: errorMessage,
+        description: error.message,
       });
     } finally {
       setLoading(false);
@@ -98,22 +96,20 @@ export function LoginForm() {
       const workerDoc = await getDoc(workerRef);
 
       if (!workerDoc.exists()) {
-        throw new Error("Worker ID not found. Please contact your administrator.");
+        throw new Error("Worker ID not found. Please contact admin.");
       }
 
       const workerData = workerDoc.data();
       if (workerData.name.toLowerCase() !== name.toLowerCase()) {
-        throw new Error("Name does not match our records for this ID.");
+        throw new Error("Name does not match ID records.");
       }
 
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('worker_session', JSON.stringify({
-          uid: workerDoc.id,
-          name: workerData.name,
-          workerIdNumber: workerData.workerIdNumber,
-          role: 'Worker'
-        }));
-      }
+      localStorage.setItem('worker_session', JSON.stringify({
+        uid: workerDoc.id,
+        name: workerData.name,
+        workerIdNumber: workerData.workerIdNumber,
+        role: 'Worker'
+      }));
 
       toast({ title: "Namaste, " + workerData.name });
       router.push("/worker/dashboard");
@@ -128,7 +124,42 @@ export function LoginForm() {
     }
   };
 
-  if (userLoading) return null;
+  const handleLogout = async () => {
+    await logout();
+    toast({ title: "Signed out successfully" });
+  };
+
+  if (userLoading) {
+    return (
+      <Card className="z-10 mt-8 w-full max-w-md shadow-2xl bg-background/95 backdrop-blur flex items-center justify-center p-12">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </Card>
+    );
+  }
+
+  // If already logged in, show a different UI to allow switching accounts
+  if (currentUser) {
+    return (
+      <Card className="z-10 mt-8 w-full max-w-md shadow-2xl bg-background/95 backdrop-blur">
+        <CardHeader className="text-center">
+          <CardTitle className="font-headline text-2xl">Already Signed In</CardTitle>
+          <CardDescription>
+            You are currently logged in as <strong>{currentUser.displayName || currentUser.email}</strong>
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-col gap-2">
+            <Button onClick={() => router.push(currentUser.role === 'Admin' ? '/admin/dashboard' : currentUser.role === 'Worker' ? '/worker/dashboard' : '/user/dashboard')} className="h-12 text-lg">
+              Continue to Dashboard
+            </Button>
+            <Button variant="outline" onClick={handleLogout} className="h-12 text-destructive">
+              <LogOut className="mr-2 h-4 w-4" /> Not you? Sign Out
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <Card className="z-10 mt-8 w-full max-w-md shadow-2xl bg-background/95 backdrop-blur">
@@ -153,7 +184,7 @@ export function LoginForm() {
                   <Label htmlFor="household-name">Full Name</Label>
                   <div className="relative">
                     <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                    <Input id="household-name" name="name" placeholder="John Doe" className="pl-10" required />
+                    <Input id="household-name" name="name" placeholder="Ajith Kumar" className="pl-10" required />
                   </div>
                 </div>
               )}
@@ -196,17 +227,8 @@ export function LoginForm() {
 
           <TabsContent value="admin">
             <form onSubmit={(e) => handleAuth(e, 'Admin')} className="space-y-4">
-              {isRegister && (
-                <div className="space-y-2">
-                  <Label htmlFor="admin-name">Admin Name</Label>
-                  <div className="relative">
-                    <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                    <Input id="admin-name" name="name" placeholder="Admin Name" className="pl-10" required />
-                  </div>
-                </div>
-              )}
               <div className="space-y-2">
-                <Label htmlFor="admin-email">Email Address</Label>
+                <Label htmlFor="admin-email">Admin Email</Label>
                 <div className="relative">
                   <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                   <Input id="admin-email" name="email" type="email" placeholder="admin@greenroutes.com" className="pl-10" required />
@@ -221,29 +243,22 @@ export function LoginForm() {
               </div>
               <Button type="submit" className="w-full h-11" disabled={loading}>
                 {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <User className="mr-2 h-4 w-4" />}
-                {isRegister ? "Register Admin" : "Admin Login"}
+                Admin Login
               </Button>
-              <button
-                type="button"
-                onClick={() => setIsRegister(!isRegister)}
-                className="w-full text-center text-sm text-primary hover:underline"
-              >
-                {isRegister ? "Already have an account? Login" : "Don't have an admin account? Register"}
-              </button>
             </form>
           </TabsContent>
 
           <TabsContent value="worker">
             <form onSubmit={handleWorkerLogin} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="worker-name-login">Full Name</Label>
+                <Label htmlFor="worker-name-login">Worker Name</Label>
                 <div className="relative">
                   <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                   <Input id="worker-name-login" name="name" placeholder="Enter your full name" className="pl-10" required />
                 </div>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="id-no">Worker ID Number</Label>
+                <Label htmlFor="id-no">Worker ID</Label>
                 <div className="relative">
                   <IdCard className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                   <Input id="id-no" name="id-no" placeholder="MG-XXXX" className="pl-10" required />
@@ -253,7 +268,6 @@ export function LoginForm() {
                 {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <HardHat className="mr-2 h-4 w-4" />}
                 ENTER DASHBOARD
               </Button>
-              <p className="text-center text-xs text-muted-foreground">Internal access for collection staff only</p>
             </form>
           </TabsContent>
         </Tabs>

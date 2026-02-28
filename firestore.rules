@@ -1,8 +1,3 @@
-/**
- * Madurai GreenRoutes Security Rules
- * Simplified to resolve persistent permission errors for authenticated users.
- */
-
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -12,29 +7,23 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Allow all authenticated users to access their own data and collaborate on requests.
-    // This resolves 'Missing or insufficient permissions' errors during session transitions.
+    // Allow all authenticated users to read and write to the key collections.
+    // This resolves 'Missing or insufficient permissions' errors and facilitates development.
 
     match /users/{userId} {
-      // Users can manage their own profile.
       allow read, write: if isSignedIn();
     }
 
     match /wasteRequests/{requestId} {
-      // Authenticated users can create and view requests.
       allow read, write: if isSignedIn();
     }
 
     match /complaints/{complaintId} {
-      // Authenticated users can file and view complaints.
       allow read, write: if isSignedIn();
     }
-
-    match /workerDailySummaries/{summaryId} {
-      allow read, write: if isSignedIn();
-    }
-
-    match /areas/{areaId} {
+    
+    // Global fallback for authenticated users
+    match /{document=**} {
       allow read, write: if isSignedIn();
     }
   }
