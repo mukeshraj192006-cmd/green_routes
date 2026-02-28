@@ -7,24 +7,65 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Allow all authenticated users to read and write to the key collections.
-    // This resolves 'Missing or insufficient permissions' errors and facilitates development.
+    // Helper to get user document
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
 
+    // Helper to check if user is an Admin
+    function isAdmin() {
+      return isSignedIn() && getUserData().role == 'Admin';
+    }
+
+    // --- Users Collection ---
     match /users/{userId} {
-      allow read, write: if isSignedIn();
+      // Users can read any profile (to see names/ids), but only write their own or if Admin
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
     }
 
+    // --- Waste Requests Collection ---
     match /wasteRequests/{requestId} {
-      allow read, write: if isSignedIn();
+      // Anyone signed in can create a request (typically Households)
+      allow create: if isSignedIn();
+
+      // Read access (get/list):
+      // 1. Admins can see everything
+      // 2. Households can see their own requests (resource.data.householdId)
+      // 3. Workers can see requests assigned to them (resource.data.assignedCollectorId)
+      allow read: if isSignedIn() && (
+        isAdmin() ||
+        request.auth.uid == resource.data.householdId ||
+        request.auth.uid == resource.data.assignedCollectorId
+      );
+
+      // Update access:
+      // 1. Admins
+      // 2. Assigned workers (to mark as collected)
+      allow update: if isSignedIn() && (
+        isAdmin() ||
+        request.auth.uid == resource.data.assignedCollectorId
+      );
+
+      // Delete access: Admin only
+      allow delete: if isAdmin();
     }
 
+    // --- Complaints Collection ---
     match /complaints/{complaintId} {
-      allow read, write: if isSignedIn();
+      // Households can see their own complaints, Admins see all
+      allow read: if isSignedIn() && (
+        isAdmin() ||
+        request.auth.uid == resource.data.userId
+      );
+      
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin();
     }
     
-    // Global fallback for authenticated users
+    // Global fallback: Deny all by default, allow Admin for everything else
     match /{document=**} {
-      allow read, write: if isSignedIn();
+      allow read, write: if isAdmin();
     }
   }
 }

@@ -39,7 +39,7 @@ export function useUser() {
     const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
       if (firebaseUser) {
         setLoading(true);
-        // Real-time listener for the user profile to handle casing and registration lag
+        // Real-time listener for the user profile
         const unsubscribeProfile = onSnapshot(
           doc(db, "users", firebaseUser.uid),
           (userDoc) => {
@@ -48,7 +48,7 @@ export function useUser() {
               
               // Standardize role to TitleCase ('Admin', 'Household', 'Worker')
               let normalizedRole: UserRole = 'Household';
-              const rawRole = (userData?.role || 'Household').toLowerCase();
+              const rawRole = (userData?.role || 'Household').toString().toLowerCase();
               
               if (rawRole === 'admin') normalizedRole = 'Admin';
               else if (rawRole === 'worker') normalizedRole = 'Worker';
@@ -73,7 +73,7 @@ export function useUser() {
             setLoading(false);
           },
           (error) => {
-            console.error("Error listening to user profile:", error);
+            // If we can't read the profile (e.g. permission error during sync), fallback
             setUser({
               uid: firebaseUser.uid,
               displayName: firebaseUser.displayName || 'User',
