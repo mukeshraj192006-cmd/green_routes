@@ -1,9 +1,9 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Temporary broad access for any authenticated user to resolve all immediate permission errors.
-    // This allows the app to run without database-level blocks during testing.
-    match /{path=**} {
+    // TEMPORARY: Allow all authenticated users full access to resolve permission errors immediately.
+    // This bypasses specific ownership checks that were causing "list" operation denials for users.
+    match /{document=**} {
       allow read, write: if request.auth != null;
     }
   }
