@@ -66,9 +66,14 @@ export function useCollection<T = any>(
     let unsubscribeSnapshot: (() => void) | null = null;
     
     // Auth Guard: Only start the subscription once auth state is confirmed
+    // This prevents "Missing or insufficient permissions" errors caused by queries 
+    // firing before request.auth is populated in security rules.
     const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
       if (!firebaseUser) {
-        if (unsubscribeSnapshot) unsubscribeSnapshot();
+        if (unsubscribeSnapshot) {
+          unsubscribeSnapshot();
+          unsubscribeSnapshot = null;
+        }
         setData(null);
         setIsLoading(false);
         return;

@@ -59,7 +59,7 @@ export function LoginForm() {
       } else {
         await signInWithEmailAndPassword(auth, email, password);
         toast({ title: "Logged in successfully" });
-        // The useUser hook will pick up the state change and we can continue
+        // The useUser hook will pick up the state change
       }
     } catch (error: any) {
       toast({
@@ -96,7 +96,7 @@ export function LoginForm() {
       localStorage.setItem('worker_session', JSON.stringify({
         uid: workerDoc.id,
         name: workerData.name,
-        workerIdNumber: workerData.workerIdNumber,
+        workerIdNumber: userData.workerIdNumber,
         role: 'Worker'
       }));
 

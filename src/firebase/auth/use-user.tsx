@@ -34,8 +34,6 @@ export function useUser() {
       return null;
     };
 
-    const workerSession = getWorkerSession();
-
     const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
       if (firebaseUser) {
         setLoading(true);
@@ -73,7 +71,7 @@ export function useUser() {
             setLoading(false);
           },
           (error) => {
-            // Permission error or sync error
+            // Permission error or sync error - fallback safely
             setUser({
               uid: firebaseUser.uid,
               displayName: firebaseUser.displayName || 'User',
@@ -85,17 +83,20 @@ export function useUser() {
         );
 
         return () => unsubscribeProfile();
-      } else if (workerSession) {
-        setUser({
-          uid: workerSession.uid,
-          displayName: workerSession.name,
-          email: null,
-          role: 'Worker',
-          workerIdNumber: workerSession.workerIdNumber,
-        });
-        setLoading(false);
       } else {
-        setUser(null);
+        // No Firebase user - check for legacy worker session
+        const workerSession = getWorkerSession();
+        if (workerSession) {
+          setUser({
+            uid: workerSession.uid,
+            displayName: workerSession.name,
+            email: null,
+            role: 'Worker',
+            workerIdNumber: workerSession.workerIdNumber,
+          });
+        } else {
+          setUser(null);
+        }
         setLoading(false);
       }
     });
