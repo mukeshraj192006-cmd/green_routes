@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { useAuth, useFirestore } from '../provider';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, onSnapshot } from 'firebase/firestore';
 import { UserRole } from '@/lib/types';
 
 export type UserSession = {
@@ -36,49 +36,55 @@ export function useUser() {
 
     const workerSession = getWorkerSession();
 
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+    const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
       if (firebaseUser) {
         setLoading(true);
-        try {
-          const userDoc = await getDoc(doc(db, "users", firebaseUser.uid));
-          if (userDoc.exists()) {
-            const userData = userDoc.data();
-            
-            // Normalize role to TitleCase to match Security Rules
-            let normalizedRole: UserRole = 'Household';
-            const rawRole = userData?.role || 'Household';
-            
-            if (rawRole.toLowerCase() === 'admin') normalizedRole = 'Admin';
-            else if (rawRole.toLowerCase() === 'worker') normalizedRole = 'Worker';
-            else normalizedRole = 'Household';
+        // Use a real-time listener for the user profile to handle registration lag
+        const unsubscribeProfile = onSnapshot(
+          doc(db, "users", firebaseUser.uid),
+          (userDoc) => {
+            if (userDoc.exists()) {
+              const userData = userDoc.data();
+              
+              // Normalize role to TitleCase to match Security Rules
+              let normalizedRole: UserRole = 'Household';
+              const rawRole = userData?.role || 'Household';
+              
+              if (rawRole.toLowerCase() === 'admin') normalizedRole = 'Admin';
+              else if (rawRole.toLowerCase() === 'worker') normalizedRole = 'Worker';
+              else normalizedRole = 'Household';
 
-            setUser({
-              uid: firebaseUser.uid,
-              displayName: firebaseUser.displayName || userData?.name || 'User',
-              email: firebaseUser.email,
-              role: normalizedRole,
-            });
-            localStorage.removeItem('worker_session');
-          } else {
-            // Document might not exist yet during registration lag
+              setUser({
+                uid: firebaseUser.uid,
+                displayName: firebaseUser.displayName || userData?.name || 'User',
+                email: firebaseUser.email,
+                role: normalizedRole,
+              });
+              localStorage.removeItem('worker_session');
+            } else {
+              // Document might not exist yet during registration lag
+              setUser({
+                uid: firebaseUser.uid,
+                displayName: firebaseUser.displayName || 'User',
+                email: firebaseUser.email,
+                role: 'Household',
+              });
+            }
+            setLoading(false);
+          },
+          (error) => {
+            console.error("Error listening to user profile:", error);
             setUser({
               uid: firebaseUser.uid,
               displayName: firebaseUser.displayName || 'User',
               email: firebaseUser.email,
               role: 'Household',
             });
+            setLoading(false);
           }
-        } catch (error) {
-          console.error("Error fetching user profile:", error);
-          setUser({
-            uid: firebaseUser.uid,
-            displayName: firebaseUser.displayName || 'User',
-            email: firebaseUser.email,
-            role: 'Household',
-          });
-        } finally {
-          setLoading(false);
-        }
+        );
+
+        return () => unsubscribeProfile();
       } else if (workerSession) {
         setUser({
           uid: workerSession.uid,
@@ -94,7 +100,7 @@ export function useUser() {
       }
     });
 
-    return () => unsubscribe();
+    return () => unsubscribeAuth();
   }, [auth, db]);
 
   const logout = async () => {

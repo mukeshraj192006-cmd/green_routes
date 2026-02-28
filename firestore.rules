@@ -1,6 +1,7 @@
 /**
  * Madurai GreenRoutes Security Rules
  * Implements robust role-based and ownership-based access control.
+ * Rules are designed to be resilient to propagation delays during registration.
  */
 
 rules_version = '2';
@@ -13,11 +14,14 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Direct check for admin role with existence check to prevent crashes during registration lag
+    // Safe role check that doesn't crash if the user document doesn't exist
+    function hasRole(role) {
+      let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return isSignedIn() && exists(userPath) && get(userPath).data.role == role;
+    }
+
     function isAdmin() {
-      return isSignedIn() && 
-        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Admin';
+      return hasRole('Admin');
     }
 
     // --- COLLECTION RULES ---
@@ -29,16 +33,18 @@ service cloud.firestore {
     }
 
     match /wasteRequests/{requestId} {
+      // Anyone signed in can create a request (they will be the owner)
       allow create: if isSignedIn();
       
-      // Split read into get and list for better query validation
+      // Single document access
       allow get: if isSignedIn() && (
+        isAdmin() ||
         resource.data.householdId == request.auth.uid || 
-        resource.data.assignedCollectorId == request.auth.uid || 
-        isAdmin()
+        resource.data.assignedCollectorId == request.auth.uid
       );
 
-      // List operations require the query to be filtered by ownership unless admin
+      // List operations (Queries)
+      // IMPORTANT: Non-admins MUST filter their queries by householdId or assignedCollectorId
       allow list: if isSignedIn() && (
         isAdmin() || 
         resource.data.householdId == request.auth.uid || 
@@ -47,8 +53,8 @@ service cloud.firestore {
 
       // Only collectors or admins can update status/details
       allow update: if isSignedIn() && (
-        resource.data.assignedCollectorId == request.auth.uid || 
-        isAdmin()
+        isAdmin() ||
+        resource.data.assignedCollectorId == request.auth.uid
       );
       
       allow delete: if isAdmin();
@@ -58,8 +64,8 @@ service cloud.firestore {
       allow create: if isSignedIn();
       
       allow read: if isSignedIn() && (
-        resource.data.userId == request.auth.uid || 
-        isAdmin()
+        isAdmin() ||
+        resource.data.userId == request.auth.uid
       );
       
       allow update, delete: if isAdmin();
@@ -67,8 +73,8 @@ service cloud.firestore {
 
     match /workerDailySummaries/{summaryId} {
       allow read: if isSignedIn() && (
-        resource.data.workerId == request.auth.uid || 
-        isAdmin()
+        isAdmin() ||
+        resource.data.workerId == request.auth.uid
       );
       allow write: if isAdmin();
     }

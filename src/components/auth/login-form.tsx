@@ -51,11 +51,14 @@ export function LoginForm() {
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
         await updateProfile(userCredential.user, { displayName: name });
         
+        // Ensure role is exactly TitleCase for Security Rules compatibility
+        const normalizedRole = role === 'Admin' ? 'Admin' : 'Household';
+        
         await setDoc(doc(db, "users", userCredential.user.uid), {
           uid: userCredential.user.uid,
           name,
           email,
-          role: role, // Keep as passed (Household or Admin)
+          role: normalizedRole,
           address: address || "",
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
@@ -64,20 +67,9 @@ export function LoginForm() {
 
         toast({ title: "Account created successfully!" });
       } else {
-        const userCredential = await signInWithEmailAndPassword(auth, email, password);
-        const userDoc = await getDoc(doc(db, "users", userCredential.user.uid));
-        
-        if (userDoc.exists()) {
-          const userData = userDoc.data();
-          if (userData.role.toLowerCase() !== role.toLowerCase()) {
-            await auth.signOut();
-            throw new Error(`This account is registered as a ${userData.role}. Please use the correct tab.`);
-          }
-        }
+        await signInWithEmailAndPassword(auth, email, password);
         toast({ title: "Logged in successfully" });
       }
-      
-      router.push(role === 'Admin' ? "/admin/dashboard" : "/user/dashboard");
     } catch (error: any) {
       let errorMessage = error.message;
       if (error.code === 'auth/invalid-credential') errorMessage = "Invalid email or password.";
