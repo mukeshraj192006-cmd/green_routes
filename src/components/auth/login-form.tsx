@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { IdCard, User, Mail, Lock, Loader2, MapPin, HardHat, LogOut, ChevronRight } from "lucide-react";
+import { IdCard, User, Mail, Lock, Loader2, MapPin, HardHat, LogOut, ChevronRight, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -18,6 +18,7 @@ import { useToast } from "@/hooks/use-toast";
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
 import { useAuth, useFirestore, useUser } from "@/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 export function LoginForm() {
   const router = useRouter();
@@ -59,7 +60,6 @@ export function LoginForm() {
       } else {
         await signInWithEmailAndPassword(auth, email, password);
         toast({ title: "Logged in successfully" });
-        // The useUser hook will pick up the state change
       }
     } catch (error: any) {
       toast({
@@ -96,7 +96,7 @@ export function LoginForm() {
       localStorage.setItem('worker_session', JSON.stringify({
         uid: workerDoc.id,
         name: workerData.name,
-        workerIdNumber: userData.workerIdNumber,
+        workerIdNumber: workerData.workerIdNumber,
         role: 'Worker'
       }));
 
@@ -126,54 +126,8 @@ export function LoginForm() {
     );
   }
 
-  // If a user is already signed in, show a session card to prevent "stuck" logins
-  if (currentUser) {
-    return (
-      <Card className="z-10 mt-8 w-full max-w-md shadow-2xl bg-background/95 backdrop-blur border-t-4 border-primary">
-        <CardHeader className="text-center">
-          <CardTitle className="font-headline text-2xl">Namaste, {currentUser.displayName || 'User'}</CardTitle>
-          <CardDescription>
-            You are currently signed in as a <strong>{currentUser.role}</strong>.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex flex-col gap-3">
-            <Button 
-              size="lg"
-              onClick={() => {
-                if (currentUser.role === 'Admin') router.push("/admin/dashboard");
-                else if (currentUser.role === 'Worker') router.push("/worker/dashboard");
-                else router.push("/user/dashboard");
-              }} 
-              className="h-14 text-lg font-bold"
-            >
-              Continue to Dashboard <ChevronRight className="ml-2 h-5 w-5" />
-            </Button>
-            
-            <div className="relative py-4">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t" />
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-background px-2 text-muted-foreground">Or switch account</span>
-              </div>
-            </div>
-            
-            <Button 
-              variant="outline" 
-              onClick={handleLogout} 
-              className="h-12 text-destructive border-destructive/20 hover:bg-destructive/10"
-            >
-              <LogOut className="mr-2 h-4 w-4" /> Sign Out
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
-
   return (
-    <Card className="z-10 mt-8 w-full max-w-md shadow-2xl bg-background/95 backdrop-blur">
+    <Card className="z-10 mt-8 w-full max-w-md shadow-2xl bg-background/95 backdrop-blur border-t-4 border-primary">
       <CardHeader className="text-center">
         <CardTitle className="font-headline text-3xl">GreenRoutes</CardTitle>
         <CardDescription>
@@ -181,6 +135,42 @@ export function LoginForm() {
         </CardDescription>
       </CardHeader>
       <CardContent>
+        {currentUser && (
+          <div className="mb-6">
+            <Alert className="bg-primary/5 border-primary/20">
+              <User className="h-4 w-4 text-primary" />
+              <AlertTitle>Active Session Detected</AlertTitle>
+              <AlertDescription className="flex flex-col gap-2 mt-2">
+                <p>You are signed in as <strong>{currentUser.displayName}</strong> ({currentUser.role}).</p>
+                <div className="flex gap-2">
+                  <Button 
+                    size="sm" 
+                    className="flex-1"
+                    onClick={() => {
+                      if (currentUser.role === 'Admin') router.push("/admin/dashboard");
+                      else if (currentUser.role === 'Worker') router.push("/worker/dashboard");
+                      else router.push("/user/dashboard");
+                    }}
+                  >
+                    Continue <ChevronRight className="ml-1 h-4 w-4" />
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={handleLogout} className="text-destructive">
+                    <LogOut className="mr-1 h-4 w-4" /> Sign Out
+                  </Button>
+                </div>
+              </AlertDescription>
+            </Alert>
+            <div className="relative my-6">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-background px-2 text-muted-foreground">Or switch account</span>
+              </div>
+            </div>
+          </div>
+        )}
+
         <Tabs defaultValue="household" className="w-full">
           <TabsList className="grid w-full grid-cols-3 mb-6">
             <TabsTrigger value="household">User</TabsTrigger>

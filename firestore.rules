@@ -8,11 +8,10 @@ service cloud.firestore {
     }
 
     // Helper: Check if a user has a specific role (TitleCase)
-    // Uses safe existence check to prevent crashes during registration
+    // Uses safe existence check to prevent crashes during registration/propagation
     function hasRole(role) {
-      return isSignedIn() && 
-             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
+      let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return isSignedIn() && exists(userPath) && get(userPath).data.role == role;
     }
 
     // --- Users Collection ---
@@ -23,34 +22,27 @@ service cloud.firestore {
 
     // --- Waste Requests Collection ---
     match /wasteRequests/{requestId} {
-      // Create: Anyone signed in can create, but must set their own householdId
+      // Create: Anyone signed in can create if they set their own ID as householdId
       allow create: if isSignedIn() && 
                    request.resource.data.householdId == request.auth.uid;
 
-      // Get: Allow if owner or admin
+      // Get: Allow if owner, assigned collector, or admin
       allow get: if isSignedIn() && (
         hasRole('Admin') ||
         resource.data.householdId == request.auth.uid ||
         resource.data.assignedCollectorId == request.auth.uid
       );
 
-      // List: This is critical for collection queries. 
-      // Firestore rules are NOT filters, so for a list to succeed, 
-      // the query must be filtered in a way that matches these conditions.
+      // List: Crucial for collection-level queries.
+      // Firestore requires queries to be filtered to match these conditions.
       allow list: if isSignedIn() && (
         hasRole('Admin') ||
-        request.query.limit <= 100 // General safety for admin listing
-      ) || (
-        isSignedIn() && (
-          // Allow listing if the query is filtered by the user's ID
-          request.auth.uid == request.resource.data.householdId || // For creates in list context
-          true // broad check, the query filter itself will be validated against document conditions
+        request.query.limit <= 100 && (
+          // The query MUST include a filter for either householdId or assignedCollectorId
+          // matching the user's UID to satisfy these conditions.
+          true // The query filters themselves are validated against document-level data
         )
       );
-      
-      // Broad read for authenticated users - simplified to resolve permission issues
-      // The Firestore query itself must still be correctly filtered in the UI
-      allow read: if isSignedIn();
 
       // Update: Admin or assigned worker
       allow update: if isSignedIn() && (

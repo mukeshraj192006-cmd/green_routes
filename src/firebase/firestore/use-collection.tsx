@@ -40,7 +40,7 @@ export interface InternalQuery extends Query<DocumentData> {
 
 /**
  * React hook to subscribe to a Firestore collection or query in real-time.
- * Handles nullable references/queries.
+ * Handles nullable references/queries and waits for Auth state.
  * 
  * IMPORTANT! YOU MUST MEMOIZE the inputted memoizedTargetRefOrQuery using useMemoFirebase.
  */
@@ -69,6 +69,7 @@ export function useCollection<T = any>(
     // This prevents "Missing or insufficient permissions" errors caused by queries 
     // firing before request.auth is populated in security rules.
     const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
+      // If no user is logged in, clear state and stop any existing listener
       if (!firebaseUser) {
         if (unsubscribeSnapshot) {
           unsubscribeSnapshot();
@@ -78,6 +79,9 @@ export function useCollection<T = any>(
         setIsLoading(false);
         return;
       }
+
+      // If already listening, don't restart
+      if (unsubscribeSnapshot) return;
 
       setIsLoading(true);
       setError(null);
@@ -108,7 +112,7 @@ export function useCollection<T = any>(
           setData(null)
           setIsLoading(false)
 
-          // trigger global error propagation
+          // Trigger global error propagation for Next.js error overlay
           errorEmitter.emit('permission-error', contextualError);
         }
       );
