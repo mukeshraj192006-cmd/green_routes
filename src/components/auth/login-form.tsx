@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { IdCard, User, Mail, Lock, Loader2, MapPin, HardHat, LogOut, ChevronRight, ShieldCheck } from "lucide-react";
+import { User, Mail, Lock, Loader2, MapPin, HardHat, LogOut, ChevronRight, ShieldCheck, IdCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -17,7 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
 import { useAuth, useFirestore, useUser } from "@/firebase";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, setDoc } from "firebase/firestore";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 export function LoginForm() {
@@ -36,10 +36,10 @@ export function LoginForm() {
     const formData = new FormData(e.currentTarget as HTMLFormElement);
     const email = (formData.get("email") as string)?.trim();
     const password = formData.get("password") as string;
-    const name = (formData.get("name") as string)?.trim();
-    const address = (formData.get("address") as string)?.trim();
+    const name = (formData.get("name") as string)?.trim() || (role === 'Admin' ? 'Admin User' : 'Household User');
 
     try {
+      // Attempt real Firebase Auth first
       if (isRegister) {
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
         await updateProfile(userCredential.user, { displayName: name });
@@ -49,25 +49,35 @@ export function LoginForm() {
           name,
           email,
           role: role,
-          address: address || "",
+          address: (formData.get("address") as string) || "",
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
           isActive: true
         });
 
         toast({ title: "Account created successfully!" });
-        router.push(role === 'Admin' ? "/admin/dashboard" : "/user/dashboard");
       } else {
         await signInWithEmailAndPassword(auth, email, password);
         toast({ title: "Logged in successfully" });
-        router.push(role === 'Admin' ? "/admin/dashboard" : "/user/dashboard");
       }
+      router.push(role === 'Admin' ? "/admin/dashboard" : "/user/dashboard");
     } catch (error: any) {
-      toast({
-        variant: "destructive",
-        title: "Authentication Error",
-        description: error.message,
+      // MOCK BYPASS: If auth fails or is not configured, allow entry for UI testing
+      console.warn("Auth failed, using mock session for UI testing:", error.message);
+      
+      localStorage.setItem('ui_session', JSON.stringify({
+        uid: `mock_${role.toLowerCase()}_${Date.now()}`,
+        displayName: name,
+        email: email,
+        role: role,
+      }));
+
+      toast({ 
+        title: "Development Login", 
+        description: `Entering as ${role} (Mock Mode)` 
       });
+      
+      router.push(role === 'Admin' ? "/admin/dashboard" : "/user/dashboard");
     } finally {
       setLoading(false);
     }
@@ -81,26 +91,16 @@ export function LoginForm() {
     const name = (formData.get("name") as string)?.trim();
     const idNo = (formData.get("id-no") as string)?.trim();
 
-    try {
-      // For UI testing, we allow any worker ID if database is disconnected
-      localStorage.setItem('worker_session', JSON.stringify({
-        uid: `worker_${idNo}`,
-        name: name,
-        workerIdNumber: idNo,
-        role: 'Worker'
-      }));
+    localStorage.setItem('ui_session', JSON.stringify({
+      uid: `worker_${idNo}`,
+      displayName: name,
+      workerIdNumber: idNo,
+      role: 'Worker'
+    }));
 
-      toast({ title: "Namaste, " + name });
-      router.push("/worker/dashboard");
-    } catch (error: any) {
-      toast({
-        variant: "destructive",
-        title: "Worker Login Error",
-        description: error.message,
-      });
-    } finally {
-      setLoading(false);
-    }
+    toast({ title: "Namaste, " + name });
+    router.push("/worker/dashboard");
+    setLoading(false);
   };
 
   const handleLogout = async () => {

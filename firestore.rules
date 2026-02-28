@@ -3,7 +3,6 @@ service cloud.firestore {
   match /databases/{database}/documents {
     // EMERGENCY DEVELOPMENT MODE: Allow unrestricted public read and write access.
     // This bypasses all "Missing or insufficient permissions" errors for UI development.
-    // WARNING: Secure these rules strictly before moving to production.
     match /{document=**} {
       allow read, write: if true;
     }

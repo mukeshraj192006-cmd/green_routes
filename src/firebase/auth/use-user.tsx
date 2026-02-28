@@ -21,14 +21,14 @@ export function useUser() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const getWorkerSession = () => {
+    const getUiSession = () => {
       if (typeof window === 'undefined') return null;
-      const session = localStorage.getItem('worker_session');
+      const session = localStorage.getItem('ui_session');
       if (session) {
         try {
           return JSON.parse(session);
         } catch (e) {
-          localStorage.removeItem('worker_session');
+          localStorage.removeItem('ui_session');
         }
       }
       return null;
@@ -37,18 +37,16 @@ export function useUser() {
     const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
       if (firebaseUser) {
         setLoading(true);
-        // Real-time listener for the user profile document to ensure role is always accurate
         const unsubscribeProfile = onSnapshot(
           doc(db, "users", firebaseUser.uid),
           (userDoc) => {
             if (userDoc.exists()) {
               const userData = userDoc.data();
-              
               let normalizedRole: UserRole = 'Household';
-              const rawRole = (userData?.role || 'Household').toString().toLowerCase();
+              const rawRole = (userData?.role || 'Household').toString();
               
-              if (rawRole === 'admin') normalizedRole = 'Admin';
-              else if (rawRole === 'worker') normalizedRole = 'Worker';
+              if (rawRole === 'Admin') normalizedRole = 'Admin';
+              else if (rawRole === 'Worker') normalizedRole = 'Worker';
               else normalizedRole = 'Household';
 
               setUser({
@@ -57,11 +55,8 @@ export function useUser() {
                 email: firebaseUser.email,
                 role: normalizedRole,
               });
-              
-              // Clear legacy worker session if we have a real Firebase user
-              localStorage.removeItem('worker_session');
+              localStorage.removeItem('ui_session');
             } else {
-              // Fallback during registration
               setUser({
                 uid: firebaseUser.uid,
                 displayName: firebaseUser.displayName || 'User',
@@ -71,8 +66,7 @@ export function useUser() {
             }
             setLoading(false);
           },
-          (error) => {
-            // Permission error - might happen before profile is created
+          () => {
             setUser({
               uid: firebaseUser.uid,
               displayName: firebaseUser.displayName || 'User',
@@ -85,15 +79,14 @@ export function useUser() {
 
         return () => unsubscribeProfile();
       } else {
-        // No Firebase user - check for worker session (ID-based login)
-        const workerSession = getWorkerSession();
-        if (workerSession) {
+        const uiSession = getUiSession();
+        if (uiSession) {
           setUser({
-            uid: workerSession.uid,
-            displayName: workerSession.name,
-            email: null,
-            role: 'Worker',
-            workerIdNumber: workerSession.workerIdNumber,
+            uid: uiSession.uid,
+            displayName: uiSession.displayName,
+            email: uiSession.email || null,
+            role: uiSession.role,
+            workerIdNumber: uiSession.workerIdNumber,
           });
         } else {
           setUser(null);
@@ -107,7 +100,7 @@ export function useUser() {
 
   const logout = async () => {
     if (typeof window !== 'undefined') {
-      localStorage.removeItem('worker_session');
+      localStorage.removeItem('ui_session');
     }
     await auth.signOut();
     setUser(null);
