@@ -43,11 +43,6 @@ export interface InternalQuery extends Query<DocumentData> {
  * Handles nullable references/queries.
  * 
  * IMPORTANT! YOU MUST MEMOIZE the inputted memoizedTargetRefOrQuery using useMemoFirebase.
- *  
- * @template T Optional type for document data. Defaults to any.
- * @param {CollectionReference<DocumentData> | Query<DocumentData> | null | undefined} memoizedTargetRefOrQuery -
- * The Firestore CollectionReference or Query.
- * @returns {UseCollectionResult<T>} Object with data, isLoading, error.
  */
 export function useCollection<T = any>(
     memoizedTargetRefOrQuery: ((CollectionReference<DocumentData> | Query<DocumentData>) & {__memo?: boolean})  | null | undefined,
@@ -68,12 +63,12 @@ export function useCollection<T = any>(
     }
 
     const auth = getAuth();
+    let unsubscribeSnapshot: (() => void) | null = null;
     
     // Auth Guard: Only start the subscription once auth state is confirmed
-    // This prevents "Missing or insufficient permissions" errors caused by race conditions
     const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
       if (!firebaseUser) {
-        // Not authenticated: clear data and stop loading
+        if (unsubscribeSnapshot) unsubscribeSnapshot();
         setData(null);
         setIsLoading(false);
         return;
@@ -82,7 +77,7 @@ export function useCollection<T = any>(
       setIsLoading(true);
       setError(null);
 
-      const unsubscribeSnapshot = onSnapshot(
+      unsubscribeSnapshot = onSnapshot(
         memoizedTargetRefOrQuery,
         (snapshot: QuerySnapshot<DocumentData>) => {
           const results: ResultItemType[] = [];
@@ -93,8 +88,7 @@ export function useCollection<T = any>(
           setError(null);
           setIsLoading(false);
         },
-        (error: FirestoreError) => {
-          // This logic extracts the path from either a ref or a query
+        (snapshotError: FirestoreError) => {
           const path: string =
             memoizedTargetRefOrQuery.type === 'collection'
               ? (memoizedTargetRefOrQuery as CollectionReference).path
@@ -113,13 +107,13 @@ export function useCollection<T = any>(
           errorEmitter.emit('permission-error', contextualError);
         }
       );
-
-      // Return cleanup for snapshot listener inside auth listener
-      return () => unsubscribeSnapshot();
     });
 
-    // Cleanup auth listener
-    return () => unsubscribeAuth();
+    // Cleanup listeners
+    return () => {
+      unsubscribeAuth();
+      if (unsubscribeSnapshot) unsubscribeSnapshot();
+    };
   }, [memoizedTargetRefOrQuery]);
 
   if(memoizedTargetRefOrQuery && !memoizedTargetRefOrQuery.__memo) {

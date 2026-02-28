@@ -39,14 +39,13 @@ export function useUser() {
     const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
       if (firebaseUser) {
         setLoading(true);
-        // Real-time listener for the user profile
+        // Real-time listener for the user profile document
         const unsubscribeProfile = onSnapshot(
           doc(db, "users", firebaseUser.uid),
           (userDoc) => {
             if (userDoc.exists()) {
               const userData = userDoc.data();
               
-              // Standardize role to TitleCase ('Admin', 'Household', 'Worker')
               let normalizedRole: UserRole = 'Household';
               const rawRole = (userData?.role || 'Household').toString().toLowerCase();
               
@@ -60,9 +59,10 @@ export function useUser() {
                 email: firebaseUser.email,
                 role: normalizedRole,
               });
+              // If we have a real Firebase user, the worker_session (if any) is obsolete
               localStorage.removeItem('worker_session');
             } else {
-              // Fallback for new registrations while document propagates
+              // Fallback during registration/propagation
               setUser({
                 uid: firebaseUser.uid,
                 displayName: firebaseUser.displayName || 'User',
@@ -73,7 +73,7 @@ export function useUser() {
             setLoading(false);
           },
           (error) => {
-            // If we can't read the profile (e.g. permission error during sync), fallback
+            // Permission error or sync error
             setUser({
               uid: firebaseUser.uid,
               displayName: firebaseUser.displayName || 'User',

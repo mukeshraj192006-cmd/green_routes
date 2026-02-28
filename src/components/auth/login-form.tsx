@@ -59,6 +59,7 @@ export function LoginForm() {
       } else {
         await signInWithEmailAndPassword(auth, email, password);
         toast({ title: "Logged in successfully" });
+        // The useUser hook will pick up the state change and we can continue
       }
     } catch (error: any) {
       toast({
@@ -125,13 +126,14 @@ export function LoginForm() {
     );
   }
 
+  // If a user is already signed in, show a session card to prevent "stuck" logins
   if (currentUser) {
     return (
       <Card className="z-10 mt-8 w-full max-w-md shadow-2xl bg-background/95 backdrop-blur border-t-4 border-primary">
         <CardHeader className="text-center">
           <CardTitle className="font-headline text-2xl">Namaste, {currentUser.displayName || 'User'}</CardTitle>
           <CardDescription>
-            You are signed in as a <strong>{currentUser.role}</strong>.
+            You are currently signed in as a <strong>{currentUser.role}</strong>.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -157,7 +159,11 @@ export function LoginForm() {
               </div>
             </div>
             
-            <Button variant="outline" onClick={handleLogout} className="h-12 text-destructive border-destructive/20 hover:bg-destructive/10">
+            <Button 
+              variant="outline" 
+              onClick={handleLogout} 
+              className="h-12 text-destructive border-destructive/20 hover:bg-destructive/10"
+            >
               <LogOut className="mr-2 h-4 w-4" /> Sign Out
             </Button>
           </div>
