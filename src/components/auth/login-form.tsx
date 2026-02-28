@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { IdCard, User, Mail, Lock, Loader2, MapPin, HardHat, LogOut } from "lucide-react";
+import { IdCard, User, Mail, Lock, Loader2, MapPin, HardHat, LogOut, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -27,9 +27,6 @@ export function LoginForm() {
   const { user: currentUser, loading: userLoading, logout } = useUser();
   const [loading, setLoading] = useState(false);
   const [isRegister, setIsRegister] = useState(false);
-
-  // Redirect logic is removed to allow users to sign out and switch accounts.
-  // We explicitly show a "Continue" button if they want to proceed with current session.
 
   const handleAuth = async (e: React.FormEvent, role: 'Household' | 'Admin') => {
     e.preventDefault();
@@ -58,7 +55,6 @@ export function LoginForm() {
         });
 
         toast({ title: "Account created successfully!" });
-        // Redirection happens via state change and user click, or we can push directly
         router.push(role === 'Admin' ? "/admin/dashboard" : "/user/dashboard");
       } else {
         await signInWithEmailAndPassword(auth, email, password);
@@ -129,14 +125,13 @@ export function LoginForm() {
     );
   }
 
-  // If a user is already signed in, show a different UI to avoid "stuck on Ajith" issue
   if (currentUser) {
     return (
-      <Card className="z-10 mt-8 w-full max-w-md shadow-2xl bg-background/95 backdrop-blur">
+      <Card className="z-10 mt-8 w-full max-w-md shadow-2xl bg-background/95 backdrop-blur border-t-4 border-primary">
         <CardHeader className="text-center">
-          <CardTitle className="font-headline text-2xl">Namaste, {currentUser.displayName || currentUser.email}</CardTitle>
+          <CardTitle className="font-headline text-2xl">Namaste, {currentUser.displayName || 'User'}</CardTitle>
           <CardDescription>
-            You are currently signed in as a <strong>{currentUser.role}</strong>.
+            You are signed in as a <strong>{currentUser.role}</strong>.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -150,8 +145,9 @@ export function LoginForm() {
               }} 
               className="h-14 text-lg font-bold"
             >
-              Continue to Dashboard
+              Continue to Dashboard <ChevronRight className="ml-2 h-5 w-5" />
             </Button>
+            
             <div className="relative py-4">
               <div className="absolute inset-0 flex items-center">
                 <span className="w-full border-t" />
@@ -160,6 +156,7 @@ export function LoginForm() {
                 <span className="bg-background px-2 text-muted-foreground">Or switch account</span>
               </div>
             </div>
+            
             <Button variant="outline" onClick={handleLogout} className="h-12 text-destructive border-destructive/20 hover:bg-destructive/10">
               <LogOut className="mr-2 h-4 w-4" /> Sign Out
             </Button>
