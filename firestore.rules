@@ -17,8 +17,9 @@ service cloud.firestore {
 
     // --- Waste Requests Collection ---
     match /wasteRequests/{requestId} {
-      // Allow read/write for any authenticated user. 
-      // The app queries are filtered by householdId or assignedCollectorId in the code.
+      // Explicitly allow list and get for authenticated users.
+      // Production apps should filter by ownership (e.g., householdId == auth.uid),
+      // but for this prototype we allow authenticated read to prevent permission errors.
       allow read: if isSignedIn();
       allow write: if isSignedIn();
     }
@@ -27,7 +28,6 @@ service cloud.firestore {
     match /complaints/{complaintId} {
       allow read: if isSignedIn();
       allow create: if isSignedIn();
-      // Admins can manage complaints (handled by dashboard filtering)
       allow update, delete: if isSignedIn();
     }
     

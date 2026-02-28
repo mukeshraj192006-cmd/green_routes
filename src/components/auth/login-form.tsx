@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { IdCard, User, Mail, Lock, Loader2, MapPin, HardHat, LogOut, ChevronRight } from "lucide-react";
+import { IdCard, User, Mail, Lock, Loader2, MapPin, HardHat, LogOut, ChevronRight, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -60,7 +60,6 @@ export function LoginForm() {
       } else {
         await signInWithEmailAndPassword(auth, email, password);
         toast({ title: "Logged in successfully" });
-        // Redirection handled by UI or next interaction
       }
     } catch (error: any) {
       toast({
@@ -115,8 +114,10 @@ export function LoginForm() {
   };
 
   const handleLogout = async () => {
+    setLoading(true);
     await logout();
     toast({ title: "Signed out successfully" });
+    setLoading(false);
   };
 
   if (userLoading) {
@@ -139,146 +140,151 @@ export function LoginForm() {
         {currentUser && (
           <div className="mb-6 space-y-4">
             <Alert className="bg-primary/5 border-primary/20">
-              <User className="h-4 w-4 text-primary" />
-              <AlertTitle>Active Session Detected</AlertTitle>
+              <ShieldCheck className="h-4 w-4 text-primary" />
+              <AlertTitle className="font-bold">Active Session Detected</AlertTitle>
               <AlertDescription className="mt-2">
                 <p>You are currently signed in as:</p>
-                <div className="mt-1 p-2 bg-background rounded border font-medium text-sm">
-                  {currentUser.displayName} <span className="text-muted-foreground ml-1">({currentUser.role})</span>
+                <div className="mt-2 p-3 bg-background rounded-md border shadow-sm font-semibold flex items-center justify-between">
+                  <span>{currentUser.displayName}</span>
+                  <span className="text-xs px-2 py-0.5 bg-primary/10 text-primary rounded-full">{currentUser.role}</span>
                 </div>
               </AlertDescription>
             </Alert>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2">
               <Button 
-                variant="outline"
-                className="w-full text-destructive border-destructive/20 hover:bg-destructive/10"
-                onClick={handleLogout}
-              >
-                <LogOut className="mr-2 h-4 w-4" /> Sign Out
-              </Button>
-              <Button 
-                className="w-full shadow-md"
+                className="w-full h-11 font-bold shadow-md"
                 onClick={() => {
                   if (currentUser.role === 'Admin') router.push("/admin/dashboard");
                   else if (currentUser.role === 'Worker') router.push("/worker/dashboard");
                   else router.push("/user/dashboard");
                 }}
               >
-                Continue <ChevronRight className="ml-1 h-4 w-4" />
+                Continue to Dashboard <ChevronRight className="ml-1 h-4 w-4" />
+              </Button>
+              <Button 
+                variant="outline"
+                className="w-full text-destructive border-destructive/20 hover:bg-destructive/10"
+                onClick={handleLogout}
+                disabled={loading}
+              >
+                {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <LogOut className="mr-2 h-4 w-4" />}
+                Sign Out to Switch Account
               </Button>
             </div>
-            <div className="relative my-4">
+            <div className="relative my-6">
               <div className="absolute inset-0 flex items-center">
                 <span className="w-full border-t" />
               </div>
               <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-background px-2 text-muted-foreground">Or switch account</span>
+                <span className="bg-background px-2 text-muted-foreground">Or</span>
               </div>
             </div>
           </div>
         )}
 
-        <Tabs defaultValue="household" className="w-full">
-          <TabsList className="grid w-full grid-cols-3 mb-6">
-            <TabsTrigger value="household">User</TabsTrigger>
-            <TabsTrigger value="worker">Worker</TabsTrigger>
-            <TabsTrigger value="admin">Admin</TabsTrigger>
-          </TabsList>
+        {!currentUser && (
+          <Tabs defaultValue="household" className="w-full">
+            <TabsList className="grid w-full grid-cols-3 mb-6">
+              <TabsTrigger value="household">User</TabsTrigger>
+              <TabsTrigger value="worker">Worker</TabsTrigger>
+              <TabsTrigger value="admin">Admin</TabsTrigger>
+            </TabsList>
 
-          <TabsContent value="household">
-            <form onSubmit={(e) => handleAuth(e, 'Household')} className="space-y-4">
-              {isRegister && (
+            <TabsContent value="household">
+              <form onSubmit={(e) => handleAuth(e, 'Household')} className="space-y-4">
+                {isRegister && (
+                  <div className="space-y-2">
+                    <Label htmlFor="household-name">Full Name</Label>
+                    <div className="relative">
+                      <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                      <Input id="household-name" name="name" placeholder="Ajith Kumar" className="pl-10" required />
+                    </div>
+                  </div>
+                )}
                 <div className="space-y-2">
-                  <Label htmlFor="household-name">Full Name</Label>
+                  <Label htmlFor="household-email">Email Address</Label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                    <Input id="household-email" name="email" type="email" placeholder="name@example.com" className="pl-10" required />
+                  </div>
+                </div>
+                {isRegister && (
+                  <div className="space-y-2">
+                    <Label htmlFor="household-address">Street Address</Label>
+                    <div className="relative">
+                      <MapPin className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                      <Input id="household-address" name="address" placeholder="123 Anna Nagar" className="pl-10" required />
+                    </div>
+                  </div>
+                )}
+                <div className="space-y-2">
+                  <Label htmlFor="household-password">Password</Label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                    <Input id="household-password" name="password" type="password" className="pl-10" required />
+                  </div>
+                </div>
+                <Button type="submit" className="w-full h-11 shadow-sm" disabled={loading}>
+                  {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <User className="mr-2 h-4 w-4" />}
+                  {isRegister ? "Create Account" : "Login"}
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => setIsRegister(!isRegister)}
+                  className="w-full text-center text-sm text-primary hover:underline font-medium"
+                >
+                  {isRegister ? "Already have an account? Login" : "Don't have an account? Register"}
+                </button>
+              </form>
+            </TabsContent>
+
+            <TabsContent value="admin">
+              <form onSubmit={(e) => handleAuth(e, 'Admin')} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="admin-email">Admin Email</Label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                    <Input id="admin-email" name="email" type="email" placeholder="admin@greenroutes.com" className="pl-10" required />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="admin-password">Password</Label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                    <Input id="admin-password" name="password" type="password" className="pl-10" required />
+                  </div>
+                </div>
+                <Button type="submit" className="w-full h-11 shadow-sm" disabled={loading}>
+                  {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <User className="mr-2 h-4 w-4" />}
+                  Admin Login
+                </Button>
+              </form>
+            </TabsContent>
+
+            <TabsContent value="worker">
+              <form onSubmit={handleWorkerLogin} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="worker-name-login">Worker Name</Label>
                   <div className="relative">
                     <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                    <Input id="household-name" name="name" placeholder="Ajith Kumar" className="pl-10" required />
+                    <Input id="worker-name-login" name="name" placeholder="Enter your full name" className="pl-10" required />
                   </div>
                 </div>
-              )}
-              <div className="space-y-2">
-                <Label htmlFor="household-email">Email Address</Label>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                  <Input id="household-email" name="email" type="email" placeholder="name@example.com" className="pl-10" required />
-                </div>
-              </div>
-              {isRegister && (
                 <div className="space-y-2">
-                  <Label htmlFor="household-address">Street Address</Label>
+                  <Label htmlFor="id-no">Worker ID</Label>
                   <div className="relative">
-                    <MapPin className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                    <Input id="household-address" name="address" placeholder="123 Anna Nagar" className="pl-10" required />
+                    <IdCard className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                    <Input id="id-no" name="id-no" placeholder="MG-XXXX" className="pl-10" required />
                   </div>
                 </div>
-              )}
-              <div className="space-y-2">
-                <Label htmlFor="household-password">Password</Label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                  <Input id="household-password" name="password" type="password" className="pl-10" required />
-                </div>
-              </div>
-              <Button type="submit" className="w-full h-11 shadow-sm" disabled={loading}>
-                {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <User className="mr-2 h-4 w-4" />}
-                {isRegister ? "Create Account" : "Login"}
-              </Button>
-              <button
-                type="button"
-                onClick={() => setIsRegister(!isRegister)}
-                className="w-full text-center text-sm text-primary hover:underline font-medium"
-              >
-                {isRegister ? "Already have an account? Login" : "Don't have an account? Register"}
-              </button>
-            </form>
-          </TabsContent>
-
-          <TabsContent value="admin">
-            <form onSubmit={(e) => handleAuth(e, 'Admin')} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="admin-email">Admin Email</Label>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                  <Input id="admin-email" name="email" type="email" placeholder="admin@greenroutes.com" className="pl-10" required />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="admin-password">Password</Label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                  <Input id="admin-password" name="password" type="password" className="pl-10" required />
-                </div>
-              </div>
-              <Button type="submit" className="w-full h-11 shadow-sm" disabled={loading}>
-                {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <User className="mr-2 h-4 w-4" />}
-                Admin Login
-              </Button>
-            </form>
-          </TabsContent>
-
-          <TabsContent value="worker">
-            <form onSubmit={handleWorkerLogin} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="worker-name-login">Worker Name</Label>
-                <div className="relative">
-                  <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                  <Input id="worker-name-login" name="name" placeholder="Enter your full name" className="pl-10" required />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="id-no">Worker ID</Label>
-                <div className="relative">
-                  <IdCard className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                  <Input id="id-no" name="id-no" placeholder="MG-XXXX" className="pl-10" required />
-                </div>
-              </div>
-              <Button type="submit" variant="secondary" className="w-full h-12 text-lg font-bold shadow-md" disabled={loading}>
-                {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <HardHat className="mr-2 h-4 w-4" />}
-                ENTER DASHBOARD
-              </Button>
-            </form>
-          </TabsContent>
-        </Tabs>
+                <Button type="submit" variant="secondary" className="w-full h-12 text-lg font-bold shadow-md" disabled={loading}>
+                  {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <HardHat className="mr-2 h-4 w-4" />}
+                  ENTER DASHBOARD
+                </Button>
+              </form>
+            </TabsContent>
+          </Tabs>
+        )}
       </CardContent>
     </Card>
   );

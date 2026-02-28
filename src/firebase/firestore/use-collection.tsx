@@ -55,6 +55,7 @@ export function useCollection<T = any>(
   const [error, setError] = useState<FirestoreError | Error | null>(null);
 
   useEffect(() => {
+    // No target provided, reset state
     if (!memoizedTargetRefOrQuery) {
       setData(null);
       setIsLoading(false);
@@ -65,11 +66,11 @@ export function useCollection<T = any>(
     const auth = getAuth();
     let unsubscribeSnapshot: (() => void) | null = null;
     
-    // Auth Guard: Only start the subscription once auth state is confirmed
-    // This prevents "Missing or insufficient permissions" errors caused by queries 
-    // firing before request.auth is populated in security rules.
+    // Auth Guard: We MUST wait for the auth state to be confirmed (either logged in or out)
+    // to ensure that security rules have access to request.auth.
     const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
-      // If no user is logged in, clear state and stop any existing listener
+      // If no user is logged in, we shouldn't attempt a protected query.
+      // Reset state and cleanup any existing listener.
       if (!firebaseUser) {
         if (unsubscribeSnapshot) {
           unsubscribeSnapshot();
@@ -80,12 +81,13 @@ export function useCollection<T = any>(
         return;
       }
 
-      // If already listening, don't restart if the query is the same
+      // If we are already listening to the target, don't restart.
       if (unsubscribeSnapshot) return;
 
       setIsLoading(true);
       setError(null);
 
+      // Start the Firestore real-time listener
       unsubscribeSnapshot = onSnapshot(
         memoizedTargetRefOrQuery,
         (snapshot: QuerySnapshot<DocumentData>) => {
@@ -118,7 +120,7 @@ export function useCollection<T = any>(
       );
     });
 
-    // Cleanup listeners
+    // Cleanup listeners on unmount or target change
     return () => {
       unsubscribeAuth();
       if (unsubscribeSnapshot) unsubscribeSnapshot();

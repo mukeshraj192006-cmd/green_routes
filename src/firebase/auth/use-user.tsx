@@ -37,7 +37,7 @@ export function useUser() {
     const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
       if (firebaseUser) {
         setLoading(true);
-        // Real-time listener for the user profile document
+        // Real-time listener for the user profile document to ensure role is always accurate
         const unsubscribeProfile = onSnapshot(
           doc(db, "users", firebaseUser.uid),
           (userDoc) => {
@@ -57,10 +57,11 @@ export function useUser() {
                 email: firebaseUser.email,
                 role: normalizedRole,
               });
-              // If we have a real Firebase user, the worker_session (if any) is obsolete
+              
+              // Clear legacy worker session if we have a real Firebase user
               localStorage.removeItem('worker_session');
             } else {
-              // Fallback during registration/propagation
+              // Fallback during registration
               setUser({
                 uid: firebaseUser.uid,
                 displayName: firebaseUser.displayName || 'User',
@@ -71,7 +72,7 @@ export function useUser() {
             setLoading(false);
           },
           (error) => {
-            // Permission error or sync error - fallback safely
+            // Permission error - might happen before profile is created
             setUser({
               uid: firebaseUser.uid,
               displayName: firebaseUser.displayName || 'User',
@@ -84,7 +85,7 @@ export function useUser() {
 
         return () => unsubscribeProfile();
       } else {
-        // No Firebase user - check for legacy worker session
+        // No Firebase user - check for worker session (ID-based login)
         const workerSession = getWorkerSession();
         if (workerSession) {
           setUser({
