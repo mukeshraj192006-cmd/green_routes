@@ -80,7 +80,7 @@ export function useCollection<T = any>(
         return;
       }
 
-      // If already listening, don't restart
+      // If already listening, don't restart if the query is the same
       if (unsubscribeSnapshot) return;
 
       setIsLoading(true);

@@ -60,7 +60,7 @@ export function LoginForm() {
       } else {
         await signInWithEmailAndPassword(auth, email, password);
         toast({ title: "Logged in successfully" });
-        // Redirection is handled by the useEffect or user actions
+        // Redirection handled by UI or next interaction
       }
     } catch (error: any) {
       toast({
@@ -167,12 +167,12 @@ export function LoginForm() {
                 Continue <ChevronRight className="ml-1 h-4 w-4" />
               </Button>
             </div>
-            <div className="relative">
+            <div className="relative my-4">
               <div className="absolute inset-0 flex items-center">
                 <span className="w-full border-t" />
               </div>
               <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-background px-2 text-muted-foreground">Or sign in with another account</span>
+                <span className="bg-background px-2 text-muted-foreground">Or switch account</span>
               </div>
             </div>
           </div>
