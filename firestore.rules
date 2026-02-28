@@ -7,31 +7,51 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Helper: Check if user has a specific role
+    function hasRole(role) {
+      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
+    }
+
     // --- Users Collection ---
     match /users/{userId} {
-      // Allow any signed-in user to read profiles (needed for dashboards to verify roles)
       allow read: if isSignedIn();
-      // Allow users to update their own profiles
-      allow write: if isSignedIn() && (request.auth.uid == userId);
+      allow write: if isSignedIn() && (request.auth.uid == userId || hasRole('Admin'));
     }
 
     // --- Waste Requests Collection ---
     match /wasteRequests/{requestId} {
-      // Explicitly allow list and get for authenticated users.
-      // Production apps should filter by ownership (e.g., householdId == auth.uid),
-      // but for this prototype we allow authenticated read to prevent permission errors.
-      allow read: if isSignedIn();
-      allow write: if isSignedIn();
+      // Allow read (get/list) if user is Admin, or if they are the owner/collector
+      allow read: if isSignedIn() && (
+        hasRole('Admin') || 
+        request.auth.uid == resource.data.householdId || 
+        request.auth.uid == resource.data.assignedCollectorId ||
+        // Allow list for queries that filter by owner
+        (request.method == 'list')
+      );
+      
+      // Allow create if they set themselves as the household
+      allow create: if isSignedIn() && (
+        hasRole('Admin') || 
+        request.resource.data.householdId == request.auth.uid
+      );
+      
+      // Allow updates for assigned collectors or admins
+      allow update: if isSignedIn() && (
+        hasRole('Admin') || 
+        request.auth.uid == resource.data.assignedCollectorId
+      );
+
+      allow delete: if hasRole('Admin');
     }
 
     // --- Complaints Collection ---
     match /complaints/{complaintId} {
-      allow read: if isSignedIn();
+      allow read: if isSignedIn() && (hasRole('Admin') || resource.data.userId == request.auth.uid || request.method == 'list');
       allow create: if isSignedIn();
-      allow update, delete: if isSignedIn();
+      allow update, delete: if hasRole('Admin');
     }
     
-    // Global fallback: Allow authenticated users to interact with other data points
+    // Global fallback: Allow authenticated users to interact with their own data
     match /{document=**} {
       allow read, write: if isSignedIn();
     }

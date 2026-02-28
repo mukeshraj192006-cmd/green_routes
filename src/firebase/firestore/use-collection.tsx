@@ -123,7 +123,9 @@ export function useCollection<T = any>(
     // Cleanup listeners on unmount or target change
     return () => {
       unsubscribeAuth();
-      if (unsubscribeSnapshot) unsubscribeSnapshot();
+      if (unsubscribeSnapshot) {
+        unsubscribeSnapshot();
+      }
     };
   }, [memoizedTargetRefOrQuery]);
 
