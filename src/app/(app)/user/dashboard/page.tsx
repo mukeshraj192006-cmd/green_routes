@@ -22,9 +22,9 @@ export default function UserDashboardPage() {
   const { user, loading: userLoading } = useUser();
   const firestore = useFirestore();
 
-  // STRICT GUARD: Match security rules by filtering by householdId
+  // STRICT GUARD: Ensure query only runs with valid user and filtered by householdId
   const requestsQuery = useMemoFirebase(() => {
-    if (!firestore || !user || user.role !== 'Household') return null;
+    if (!firestore || !user?.uid || user.role !== 'Household') return null;
     return query(
       collection(firestore, 'wasteRequests'),
       where('householdId', '==', user.uid),

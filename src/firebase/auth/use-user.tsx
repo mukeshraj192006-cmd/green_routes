@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { User, onAuthStateChanged } from 'firebase/auth';
+import { onAuthStateChanged } from 'firebase/auth';
 import { useAuth, useFirestore } from '../provider';
 import { doc, getDoc } from 'firebase/firestore';
 import { UserRole } from '@/lib/types';
@@ -38,16 +38,18 @@ export function useUser() {
 
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
+        setLoading(true);
         try {
           const userDoc = await getDoc(doc(db, "users", firebaseUser.uid));
           if (userDoc.exists()) {
             const userData = userDoc.data();
-            // Strictly normalize roles to match UserRole type
-            let normalizedRole: UserRole = 'Household';
-            const rawRole = (userData?.role || 'Household');
             
-            if (rawRole === 'Admin') normalizedRole = 'Admin';
-            else if (rawRole === 'Worker') normalizedRole = 'Worker';
+            // Normalize role to TitleCase to match Security Rules
+            let normalizedRole: UserRole = 'Household';
+            const rawRole = userData?.role || 'Household';
+            
+            if (rawRole.toLowerCase() === 'admin') normalizedRole = 'Admin';
+            else if (rawRole.toLowerCase() === 'worker') normalizedRole = 'Worker';
             else normalizedRole = 'Household';
 
             setUser({
@@ -58,7 +60,7 @@ export function useUser() {
             });
             localStorage.removeItem('worker_session');
           } else {
-            // Default to Household if no document exists yet
+            // Document might not exist yet during registration lag
             setUser({
               uid: firebaseUser.uid,
               displayName: firebaseUser.displayName || 'User',
@@ -74,6 +76,8 @@ export function useUser() {
             email: firebaseUser.email,
             role: 'Household',
           });
+        } finally {
+          setLoading(false);
         }
       } else if (workerSession) {
         setUser({
@@ -83,10 +87,11 @@ export function useUser() {
           role: 'Worker',
           workerIdNumber: workerSession.workerIdNumber,
         });
+        setLoading(false);
       } else {
         setUser(null);
+        setLoading(false);
       }
-      setLoading(false);
     });
 
     return () => unsubscribe();

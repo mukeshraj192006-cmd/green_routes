@@ -22,7 +22,7 @@ export default function AdminDashboardPage() {
   const { user, loading: userLoading } = useUser();
   const firestore = useFirestore();
 
-  // STRICT GUARD: Ensure root collection queries only run for confirmed Admins
+  // STRICT GUARD: Match TitleCase role
   const isAdmin = user?.role === 'Admin';
 
   const requestsQuery = useMemoFirebase(() => {
