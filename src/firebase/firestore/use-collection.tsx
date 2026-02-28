@@ -70,7 +70,6 @@ export function useCollection<T = any>(
     // to ensure that security rules have access to request.auth.
     const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
       // If no user is logged in, we shouldn't attempt a protected query.
-      // This is the CRITICAL fix for "straightly log to ajith" and permission errors.
       if (!firebaseUser) {
         if (unsubscribeSnapshot) {
           unsubscribeSnapshot();
