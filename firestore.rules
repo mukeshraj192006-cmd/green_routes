@@ -7,12 +7,16 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Helper: Get user data
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
     // Helper: Check if user has a specific role
-    // Using a more robust existence check to prevent evaluator crashes
     function hasRole(role) {
       return isSignedIn() && 
              exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
+             getUserData().role == role;
     }
 
     // --- Users Collection ---
@@ -24,11 +28,10 @@ service cloud.firestore {
     // --- Waste Requests Collection ---
     match /wasteRequests/{requestId} {
       // Allow read (get/list) if user is Admin, or if they are the owner/collector
-      // Firestore 'list' operations are allowed if the query is filtered by the relevant ID
       allow read: if isSignedIn() && (
         hasRole('Admin') || 
-        request.auth.uid == resource.data.householdId || 
-        request.auth.uid == resource.data.assignedCollectorId
+        resource.data.householdId == request.auth.uid || 
+        resource.data.assignedCollectorId == request.auth.uid
       );
       
       // Allow create if they set themselves as the household
@@ -40,7 +43,8 @@ service cloud.firestore {
       // Allow updates for assigned collectors or admins
       allow update: if isSignedIn() && (
         hasRole('Admin') || 
-        request.auth.uid == resource.data.assignedCollectorId
+        resource.data.assignedCollectorId == request.auth.uid ||
+        resource.data.householdId == request.auth.uid
       );
 
       allow delete: if hasRole('Admin');
@@ -54,11 +58,6 @@ service cloud.firestore {
       );
       allow create: if isSignedIn();
       allow update, delete: if hasRole('Admin');
-    }
-    
-    // Global fallback: Allow authenticated users to interact with their own data
-    match /{document=**} {
-      allow read, write: if isSignedIn();
     }
   }
 }
