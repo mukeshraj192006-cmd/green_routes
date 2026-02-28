@@ -9,7 +9,6 @@ import {
   QuerySnapshot,
   CollectionReference,
 } from 'firebase/firestore';
-import { getAuth, onAuthStateChanged } from 'firebase/auth';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 
@@ -40,9 +39,7 @@ export interface InternalQuery extends Query<DocumentData> {
 
 /**
  * React hook to subscribe to a Firestore collection or query in real-time.
- * Handles nullable references/queries and waits for Auth state.
- * 
- * IMPORTANT! YOU MUST MEMOIZE the inputted memoizedTargetRefOrQuery using useMemoFirebase.
+ * In OPEN development mode, we start the listener immediately without awaiting auth.
  */
 export function useCollection<T = any>(
     memoizedTargetRefOrQuery: ((CollectionReference<DocumentData> | Query<DocumentData>) & {__memo?: boolean})  | null | undefined,
@@ -63,59 +60,44 @@ export function useCollection<T = any>(
       return;
     }
 
-    const auth = getAuth();
-    let unsubscribeSnapshot: (() => void) | null = null;
-    
-    // In OPEN development mode, we don't necessarily need to wait for auth.
-    // However, to be safe and consistent with standard patterns, we'll start
-    // the listener but ensure it can be cleaned up correctly.
-    const startListener = () => {
-      if (unsubscribeSnapshot) return;
+    setIsLoading(true);
+    setError(null);
 
-      setIsLoading(true);
-      setError(null);
-
-      unsubscribeSnapshot = onSnapshot(
-        memoizedTargetRefOrQuery,
-        (snapshot: QuerySnapshot<DocumentData>) => {
-          const results: ResultItemType[] = [];
-          for (const doc of snapshot.docs) {
-            results.push({ ...(doc.data() as T), id: doc.id });
-          }
-          setData(results);
-          setError(null);
-          setIsLoading(false);
-        },
-        async (snapshotError: FirestoreError) => {
-          const path: string =
-            memoizedTargetRefOrQuery.type === 'collection'
-              ? (memoizedTargetRefOrQuery as CollectionReference).path
-              : (memoizedTargetRefOrQuery as unknown as InternalQuery)._query.path.canonicalString()
-
-          const contextualError = new FirestorePermissionError({
-            operation: 'list',
-            path,
-          })
-
-          setError(contextualError)
-          setData(null)
-          setIsLoading(false)
-
-          // Trigger global error propagation for Next.js error overlay
-          errorEmitter.emit('permission-error', contextualError);
+    const unsubscribeSnapshot = onSnapshot(
+      memoizedTargetRefOrQuery,
+      (snapshot: QuerySnapshot<DocumentData>) => {
+        const results: ResultItemType[] = [];
+        for (const doc of snapshot.docs) {
+          results.push({ ...(doc.data() as T), id: doc.id });
         }
-      );
-    };
+        setData(results);
+        setError(null);
+        setIsLoading(false);
+      },
+      async (snapshotError: FirestoreError) => {
+        const path: string =
+          memoizedTargetRefOrQuery.type === 'collection'
+            ? (memoizedTargetRefOrQuery as CollectionReference).path
+            : (memoizedTargetRefOrQuery as unknown as InternalQuery)._query.path.canonicalString()
 
-    // We start the listener immediately in dev-open mode to ensure UI populates fast.
-    startListener();
+        const contextualError = new FirestorePermissionError({
+          operation: 'list',
+          path,
+        })
 
-    // Cleanup listeners on unmount or target change
-    return () => {
-      if (unsubscribeSnapshot) {
-        unsubscribeSnapshot();
+        // In OPEN development mode, we still log errors but don't let them crash the UI if possible.
+        console.warn("Firestore access error:", contextualError.message);
+        setError(contextualError);
+        setData(null);
+        setIsLoading(false);
+
+        // Trigger global error propagation for Next.js error overlay
+        errorEmitter.emit('permission-error', contextualError);
       }
-    };
+    );
+
+    // Cleanup listener on unmount or target change
+    return () => unsubscribeSnapshot();
   }, [memoizedTargetRefOrQuery]);
 
   if(memoizedTargetRefOrQuery && !memoizedTargetRefOrQuery.__memo) {
