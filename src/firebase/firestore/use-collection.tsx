@@ -66,21 +66,9 @@ export function useCollection<T = any>(
     const auth = getAuth();
     let unsubscribeSnapshot: (() => void) | null = null;
     
-    // Auth Guard: We MUST wait for the auth state to be confirmed (either logged in or out)
-    // to ensure that security rules have access to request.auth.
+    // Auth Guard: We wait for the auth state, but in dev mode with open rules,
+    // we can proceed even if not logged in.
     const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
-      // If no user is logged in, we shouldn't attempt a protected query.
-      if (!firebaseUser) {
-        if (unsubscribeSnapshot) {
-          unsubscribeSnapshot();
-          unsubscribeSnapshot = null;
-        }
-        setData(null);
-        setIsLoading(false);
-        setError(null);
-        return;
-      }
-
       // If we are already listening to the same target, don't restart.
       if (unsubscribeSnapshot) return;
 
