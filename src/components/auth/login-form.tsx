@@ -33,7 +33,7 @@ export function LoginForm() {
     e.preventDefault();
     setLoading(true);
 
-    const formData = new FormData(e.currentTarget as HTMLFormElement);
+    const formData = new FormData(e.currentTarget as HTMLUserElement);
     const email = (formData.get("email") as string)?.trim();
     const password = formData.get("password") as string;
     const name = (formData.get("name") as string)?.trim();
@@ -122,7 +122,7 @@ export function LoginForm() {
 
   if (userLoading) {
     return (
-      <Card className="z-10 mt-8 w-full max-w-md shadow-2xl bg-background/95 backdrop-blur flex items-center justify-center p-12 border-t-4 border-primary">
+      <Card className="z-10 mt-8 w-full max-w-md shadow-2xl bg-background/95 backdrop-blur flex items-center justify-center p-12">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </Card>
     );
