@@ -6,9 +6,8 @@ import { ComplaintsTable } from '@/components/admin/complaints-table';
 import { WorkerMap } from '@/components/admin/worker-map';
 import { PerformanceChart } from '@/components/admin/performance-chart';
 import { RouteOptimizerCard } from '@/components/admin/route-optimizer-card';
-import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { collection, query, limit, orderBy } from 'firebase/firestore';
-import { CollectionRequest, Complaint } from '@/lib/types';
+import { useUser } from '@/firebase';
+import { mockRequests, mockComplaints, mockWorkers } from '@/lib/data';
 import {
   Activity,
   CheckCircle2,
@@ -20,45 +19,14 @@ import {
 
 export default function AdminDashboardPage() {
   const { user, loading: userLoading } = useUser();
-  const firestore = useFirestore();
-
-  // STRICT GUARD: Match TitleCase role and ensure user is fully loaded
-  const isAdmin = useMemo(() => {
-    if (userLoading || !user) return false;
-    return user.role === 'Admin';
-  }, [user, userLoading]);
-
-  // These queries MUST NOT be created unless isAdmin is confirmed.
-  // This prevents non-admin users from triggering root-level collection fetches.
-  const requestsQuery = useMemoFirebase(() => {
-    if (!firestore || !isAdmin) return null;
-    return query(collection(firestore, 'wasteRequests'), limit(100));
-  }, [firestore, isAdmin]);
-
-  const complaintsQuery = useMemoFirebase(() => {
-    if (!firestore || !isAdmin) return null;
-    return query(collection(firestore, 'complaints'), orderBy('timestamp', 'desc'), limit(10));
-  }, [firestore, isAdmin]);
-
-  const usersQuery = useMemoFirebase(() => {
-    if (!firestore || !isAdmin) return null;
-    return query(collection(firestore, 'users'), limit(50));
-  }, [firestore, isAdmin]);
-
-  const { data: requests, loading: requestsLoading } = useCollection<CollectionRequest>(requestsQuery);
-  const { data: complaints, loading: complaintsLoading } = useCollection<Complaint>(complaintsQuery);
-  const { data: users, loading: usersLoading } = useCollection<any>(usersQuery);
-
-  const workers = useMemo(() => users?.filter(u => u.role === 'Worker') || [], [users]);
 
   const stats = useMemo(() => {
-    if (!requests) return { total: 0, completed: 0, pending: 0 };
     return {
-      total: requests.length,
-      completed: requests.filter(r => r.status === 'Collected').length,
-      pending: requests.filter(r => r.status === 'Pending' || r.status === 'Assigned').length,
+      total: mockRequests.length,
+      completed: mockRequests.filter(r => r.status === 'Collected').length,
+      pending: mockRequests.filter(r => r.status === 'Pending' || r.status === 'Assigned').length,
     };
-  }, [requests]);
+  }, []);
 
   if (userLoading) {
     return (
@@ -68,7 +36,10 @@ export default function AdminDashboardPage() {
     );
   }
 
-  if (!user || !isAdmin) {
+  // Simplified role check for UI testing
+  const isAdmin = user?.role === 'Admin';
+
+  if (!isAdmin) {
     return (
       <div className="flex flex-col h-96 items-center justify-center text-muted-foreground gap-4">
         <ShieldAlert className="h-12 w-12 text-destructive opacity-50" />
@@ -101,7 +72,7 @@ export default function AdminDashboardPage() {
         />
         <StatCard
           title="Workers Active"
-          value={workers.length.toString()}
+          value={mockWorkers.length.toString()}
           icon={Users}
         />
       </div>
@@ -110,12 +81,12 @@ export default function AdminDashboardPage() {
           <PerformanceChart />
         </div>
         <div className="lg:col-span-2">
-           <WorkerMap workers={workers as any[]} />
+           <WorkerMap workers={mockWorkers as any[]} />
         </div>
       </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         <div className="lg:col-span-3">
-          <ComplaintsTable complaints={complaints || []} />
+          <ComplaintsTable complaints={mockComplaints || []} />
         </div>
         <div className="lg:col-span-2">
           <RouteOptimizerCard />

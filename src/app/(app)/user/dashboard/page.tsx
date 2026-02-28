@@ -14,33 +14,22 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy, limit } from 'firebase/firestore';
-import { CollectionRequest } from '@/lib/types';
+import { useUser } from '@/firebase';
+import { mockRequests } from '@/lib/data';
 
 export default function UserDashboardPage() {
   const { user, loading: userLoading } = useUser();
-  const firestore = useFirestore();
 
-  // Households must query only their own requests to satisfy security rules.
-  // Using 'householdId' filter ensures Firestore allows the 'list' operation.
-  const requestsQuery = useMemoFirebase(() => {
-    if (!firestore || !user?.uid || user.role !== 'Household') return null;
-    return query(
-      collection(firestore, 'wasteRequests'),
-      where('householdId', '==', user.uid),
-      orderBy('requestedAt', 'desc'),
-      limit(50)
-    );
-  }, [firestore, user?.uid, user?.role]);
-
-  const { data: requests, isLoading: requestsLoading } = useCollection<CollectionRequest>(requestsQuery);
+  const userRequests = useMemo(() => {
+    // In disconnected mode, we show all mock requests for visualization
+    return mockRequests;
+  }, []);
 
   const activeRequest = useMemo(() => {
-    return requests?.find((r) => r.status === 'Assigned' || r.status === 'Pending');
-  }, [requests]);
+    return userRequests?.find((r) => r.status === 'Assigned' || r.status === 'Pending');
+  }, [userRequests]);
 
-  if (userLoading || (requestsLoading && !requests)) {
+  if (userLoading) {
     return (
       <div className="flex h-96 items-center justify-center">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
@@ -69,7 +58,7 @@ export default function UserDashboardPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-6">
           {activeRequest ? (
-            <RequestStatusCard request={activeRequest} />
+            <RequestStatusCard request={activeRequest as any} />
           ) : (
             <Card className="border-2 border-dashed border-primary/20 bg-primary/5">
               <CardHeader className="text-center">
@@ -99,7 +88,7 @@ export default function UserDashboardPage() {
         </div>
         
         <div className="lg:col-span-1">
-          <CollectionHistoryList requests={requests || []} />
+          <CollectionHistoryList requests={userRequests as any[]} />
         </div>
       </div>
       

@@ -4,40 +4,25 @@ import { useState, useMemo } from 'react';
 import { WorkerTaskMap } from '@/components/worker/worker-task-map';
 import { TaskListSimple } from '@/components/worker/task-list-simple';
 import { TasksOverview } from '@/components/worker/tasks-overview';
-import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy, limit } from 'firebase/firestore';
-import { CollectionRequest } from '@/lib/types';
+import { useUser } from '@/firebase';
+import { mockRequests } from '@/lib/data';
 import { Map as MapIcon, List, Loader2, ShieldAlert } from 'lucide-react';
 
 export default function WorkerDashboardPage() {
   const { user, loading: userLoading } = useUser();
-  const firestore = useFirestore();
   const [view, setView] = useState<'map' | 'list'>('map');
 
-  // STRICT GUARD: Match security rules by filtering by assignedCollectorId
-  const tasksQuery = useMemoFirebase(() => {
-    if (!firestore || !user || user.role !== 'Worker') return null;
-    return query(
-      collection(firestore, 'wasteRequests'),
-      where('assignedCollectorId', '==', user.uid),
-      orderBy('requestedAt', 'desc'),
-      limit(50)
-    );
-  }, [firestore, user?.uid, user?.role]);
-
-  const { data: requests, loading: tasksLoading } = useCollection<CollectionRequest>(tasksQuery);
-
   const assignedTasks = useMemo(() => {
-    return requests?.filter((r) => r.status === 'Assigned' || r.status === 'Pending') || [];
-  }, [requests]);
+    return mockRequests.filter((r) => r.status === 'Assigned' || r.status === 'Pending') || [];
+  }, []);
 
   const completedTasksCount = useMemo(() => {
-    return requests?.filter((r) => r.status === 'Collected').length || 0;
-  }, [requests]);
+    return mockRequests.filter((r) => r.status === 'Collected').length || 0;
+  }, []);
   
-  const totalTasksCount = (requests?.length || 0);
+  const totalTasksCount = mockRequests.length;
 
-  if (userLoading || (tasksLoading && !requests)) {
+  if (userLoading) {
     return (
       <div className="flex h-96 items-center justify-center">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
@@ -45,6 +30,7 @@ export default function WorkerDashboardPage() {
     );
   }
 
+  // Simplified check for UI testing
   if (!user || user.role !== 'Worker') {
     return (
       <div className="flex flex-col h-96 items-center justify-center text-muted-foreground gap-4">
@@ -78,14 +64,10 @@ export default function WorkerDashboardPage() {
       </div>
 
       <div className="mt-2 min-h-[60vh]">
-        {tasksLoading && !requests ? (
-           <div className="flex h-48 items-center justify-center">
-             <Loader2 className="h-8 w-8 animate-spin text-primary" />
-           </div>
-        ) : view === 'map' ? (
-          <WorkerTaskMap tasks={assignedTasks} />
+        {view === 'map' ? (
+          <WorkerTaskMap tasks={assignedTasks as any[]} />
         ) : (
-          <TaskListSimple tasks={assignedTasks} />
+          <TaskListSimple tasks={assignedTasks as any[]} />
         )}
       </div>
     </div>
