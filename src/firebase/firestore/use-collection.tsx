@@ -70,7 +70,6 @@ export function useCollection<T = any>(
     // to ensure that security rules have access to request.auth.
     const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
       // If no user is logged in, we shouldn't attempt a protected query.
-      // Reset state and cleanup any existing listener.
       if (!firebaseUser) {
         if (unsubscribeSnapshot) {
           unsubscribeSnapshot();
@@ -99,7 +98,7 @@ export function useCollection<T = any>(
           setError(null);
           setIsLoading(false);
         },
-        (snapshotError: FirestoreError) => {
+        async (snapshotError: FirestoreError) => {
           const path: string =
             memoizedTargetRefOrQuery.type === 'collection'
               ? (memoizedTargetRefOrQuery as CollectionReference).path

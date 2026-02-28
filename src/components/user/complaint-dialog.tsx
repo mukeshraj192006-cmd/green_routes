@@ -16,7 +16,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Siren, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useUser, useFirestore } from '@/firebase';
-import { collection, addDoc } from 'firebase/firestore';
+import { collection } from 'firebase/firestore';
+import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
 export function ComplaintDialog({ requestId, children }: { requestId?: string, children: React.ReactNode }) {
   const { user } = useUser();
@@ -26,39 +27,33 @@ export function ComplaintDialog({ requestId, children }: { requestId?: string, c
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!firestore || !user) return;
     setLoading(true);
     
-    try {
-      const now = new Date().toISOString();
-      await addDoc(collection(firestore, 'complaints'), {
-        userId: user.uid,
-        requestId: requestId || 'general',
-        subject: 'General Complaint',
-        description,
-        status: 'Open',
-        raisedAt: now,
-        createdAt: now,
-        updatedAt: now,
-      });
+    const now = new Date().toISOString();
+    const complaintData = {
+      userId: user.uid,
+      userName: user.displayName || 'User',
+      requestId: requestId || 'general',
+      description,
+      status: 'Pending',
+      timestamp: now,
+      createdAt: now,
+      updatedAt: now,
+    };
 
-      toast({
-        title: "Complaint Filed",
-        description: "Our admin team will review this shortly.",
-      });
-      setDescription("");
-      setOpen(false);
-    } catch (error: any) {
-      toast({
-        variant: "destructive",
-        title: "Submission Error",
-        description: error.message || "Could not file complaint. Please try again.",
-      });
-    } finally {
-      setLoading(false);
-    }
+    addDocumentNonBlocking(collection(firestore, 'complaints'), complaintData);
+
+    toast({
+      title: "Complaint Filed",
+      description: "Our admin team will review this shortly.",
+    });
+    
+    setDescription("");
+    setLoading(false);
+    setOpen(false);
   };
 
   return (

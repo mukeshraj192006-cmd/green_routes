@@ -8,8 +8,11 @@ service cloud.firestore {
     }
 
     // Helper: Check if user has a specific role
+    // Using a more robust existence check to prevent evaluator crashes
     function hasRole(role) {
-      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
+      return isSignedIn() && 
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
     }
 
     // --- Users Collection ---
@@ -21,12 +24,11 @@ service cloud.firestore {
     // --- Waste Requests Collection ---
     match /wasteRequests/{requestId} {
       // Allow read (get/list) if user is Admin, or if they are the owner/collector
+      // Firestore 'list' operations are allowed if the query is filtered by the relevant ID
       allow read: if isSignedIn() && (
         hasRole('Admin') || 
         request.auth.uid == resource.data.householdId || 
-        request.auth.uid == resource.data.assignedCollectorId ||
-        // Allow list for queries that filter by owner
-        (request.method == 'list')
+        request.auth.uid == resource.data.assignedCollectorId
       );
       
       // Allow create if they set themselves as the household
@@ -46,7 +48,10 @@ service cloud.firestore {
 
     // --- Complaints Collection ---
     match /complaints/{complaintId} {
-      allow read: if isSignedIn() && (hasRole('Admin') || resource.data.userId == request.auth.uid || request.method == 'list');
+      allow read: if isSignedIn() && (
+        hasRole('Admin') || 
+        resource.data.userId == request.auth.uid
+      );
       allow create: if isSignedIn();
       allow update, delete: if hasRole('Admin');
     }

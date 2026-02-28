@@ -21,7 +21,8 @@ import {
 import { Label } from '@/components/ui/label';
 import { MapPin, Trash2, Loader2 } from 'lucide-react';
 import { useUser, useFirestore } from '@/firebase';
-import { collection, addDoc } from 'firebase/firestore';
+import { collection, doc } from 'firebase/firestore';
+import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
 import type { WasteType } from '@/lib/types';
 
@@ -41,40 +42,36 @@ export function NewRequestDialog({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
 
-  const handleSubmit = async () => {
+  const handleSubmit = () => {
     if (!firestore || !user) return;
     setLoading(true);
-    try {
-      const now = new Date().toISOString();
-      // Ensure we use the correct field name matching Security Rules: householdId
-      await addDoc(collection(firestore, 'wasteRequests'), {
-        householdId: user.uid,
-        userName: user.displayName || 'User',
-        requestLocationLatitude: 9.932,
-        requestLocationLongitude: 78.12,
-        requestLocationAddress: '123 Anna Nagar, Madurai',
-        wasteType,
-        status: 'Pending',
-        requestedAt: now,
-        scheduledCollectionDate: now.split('T')[0],
-        areaId: 'area_1',
-        createdAt: now,
-        updatedAt: now,
-      });
-      toast({
-        title: "Request Submitted",
-        description: "A collector will be assigned shortly.",
-      });
-      setOpen(false);
-    } catch (error: any) {
-      toast({
-        variant: "destructive",
-        title: "Submission Error",
-        description: error.message || "Could not submit your request. Please try again.",
-      });
-    } finally {
-      setLoading(false);
-    }
+    
+    const now = new Date().toISOString();
+    const requestData = {
+      householdId: user.uid,
+      userName: user.displayName || 'User',
+      location: {
+        latitude: 9.932,
+        longitude: 78.12,
+        address: '123 Anna Nagar, Madurai',
+      },
+      wasteType,
+      status: 'Pending',
+      timestamp: now,
+      requestedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    addDocumentNonBlocking(collection(firestore, 'wasteRequests'), requestData);
+    
+    toast({
+      title: "Request Submitted",
+      description: "A collector will be assigned shortly.",
+    });
+    
+    setLoading(false);
+    setOpen(false);
   };
 
   return (
