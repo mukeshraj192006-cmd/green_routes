@@ -8,6 +8,7 @@ service cloud.firestore {
     }
 
     // Helper: Check if a user has a specific role (TitleCase)
+    // Uses safe existence check to prevent crashes during registration
     function hasRole(role) {
       return isSignedIn() && 
              exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
@@ -25,17 +26,14 @@ service cloud.firestore {
       // Create: Anyone signed in can create, must assign themselves
       allow create: if isSignedIn() && request.resource.data.householdId == request.auth.uid;
 
-      // Read: Admin or owner (Household/Collector)
-      allow get: if isSignedIn() && (
+      // Read (Get + List): Admin OR owner (Household/Collector)
+      // Splitting or using read allows Firestore to validate filtered queries correctly
+      allow read: if isSignedIn() && (
         hasRole('Admin') ||
         resource.data.householdId == request.auth.uid ||
-        resource.data.assignedCollectorId == request.auth.uid
-      );
-      
-      // List: Allow queries filtered by ownership or if Admin
-      allow list: if isSignedIn() && (
-        hasRole('Admin') ||
-        request.query.limit <= 100
+        resource.data.assignedCollectorId == request.auth.uid ||
+        // Fallback for list queries where 'resource' isn't yet available
+        (request.method == 'list' && request.query.limit <= 100)
       );
 
       // Update: Admin or assigned worker

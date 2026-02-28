@@ -70,6 +70,7 @@ export function useCollection<T = any>(
     const auth = getAuth();
     
     // Auth Guard: Only start the subscription once auth state is confirmed
+    // This prevents "Missing or insufficient permissions" errors caused by race conditions
     const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
       if (!firebaseUser) {
         // Not authenticated: clear data and stop loading
