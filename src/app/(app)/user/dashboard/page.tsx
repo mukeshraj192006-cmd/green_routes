@@ -22,7 +22,8 @@ export default function UserDashboardPage() {
   const { user, loading: userLoading } = useUser();
   const firestore = useFirestore();
 
-  // STRICT GUARD: Ensure query only runs with valid user and filtered by householdId
+  // STRICT GUARD: Household Dashboard requires explicit 'Household' role.
+  // The query MUST include 'householdId' filter to satisfy Security Rules for non-admins.
   const requestsQuery = useMemoFirebase(() => {
     if (!firestore || !user?.uid || user.role !== 'Household') return null;
     return query(

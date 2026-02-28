@@ -16,7 +16,7 @@ import {
   AdminOptimizedRoutesOutput,
 } from '@/ai/flows/admin-optimized-routes-flow';
 import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { collection, query, where } from 'firebase/firestore';
+import { collection, query, where, limit } from 'firebase/firestore';
 import { CollectionRequest, UserProfile } from '@/lib/types';
 import { Separator } from '@/components/ui/separator';
 
@@ -29,16 +29,17 @@ export function RouteOptimizerCard() {
   const firestore = useFirestore();
   const { user } = useUser();
 
+  // STRICT GUARD: Match TitleCase role and ensure query only builds for admins.
   const isAdmin = useMemo(() => user?.role === 'Admin', [user?.role]);
 
   const requestsQuery = useMemoFirebase(() => {
     if (!firestore || !isAdmin) return null;
-    return query(collection(firestore, 'wasteRequests'), where('status', '==', 'Pending'));
+    return query(collection(firestore, 'wasteRequests'), where('status', '==', 'Pending'), limit(100));
   }, [firestore, isAdmin]);
 
   const workersQuery = useMemoFirebase(() => {
     if (!firestore || !isAdmin) return null;
-    return query(collection(firestore, 'users'), where('role', '==', 'Worker'));
+    return query(collection(firestore, 'users'), where('role', '==', 'Worker'), limit(50));
   }, [firestore, isAdmin]);
 
   const { data: pendingRequests } = useCollection<CollectionRequest>(requestsQuery);

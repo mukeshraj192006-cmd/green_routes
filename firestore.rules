@@ -1,7 +1,6 @@
 /**
  * Madurai GreenRoutes Security Rules
  * Implements robust role-based and ownership-based access control.
- * Rules are designed to be resilient to propagation delays during registration.
  */
 
 rules_version = '2';
@@ -14,7 +13,8 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Safe role check that handles missing user documents gracefully
+    // Checks if a user has a specific role in their profile document.
+    // Normalized to TitleCase ('Admin', 'Household', 'Worker').
     function hasRole(role) {
       let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
       return isSignedIn() && exists(userPath) && get(userPath).data.role == role;
@@ -24,35 +24,39 @@ service cloud.firestore {
       return hasRole('Admin');
     }
 
+    function isWorker() {
+      return hasRole('Worker');
+    }
+
     // --- COLLECTION RULES ---
 
     match /users/{userId} {
-      // Users can read/write their own profile; Admins can manage all
+      // Users can read/write their own profile; Admins can manage all.
       allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
       allow write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
     }
 
     match /wasteRequests/{requestId} {
-      // Anyone signed in can create a request (they will be the owner)
+      // Anyone signed in can create a request.
       allow create: if isSignedIn();
       
-      // Single document access
+      // Access to individual documents (get).
       allow get: if isSignedIn() && (
         isAdmin() ||
         resource.data.householdId == request.auth.uid || 
         resource.data.assignedCollectorId == request.auth.uid
       );
 
-      // List operations (Queries)
-      // Non-admins MUST filter their queries by householdId or assignedCollectorId
-      // Root-level listing (without filters) is ONLY allowed for Admins
+      // Access to collections (list/query).
+      // Root-level list is ONLY for Admins. 
+      // Non-admins MUST filter their queries by their own ID.
       allow list: if isSignedIn() && (
         isAdmin() || 
         (resource.data.householdId == request.auth.uid) || 
         (resource.data.assignedCollectorId == request.auth.uid)
       );
 
-      // Only collectors or admins can update status/details
+      // Only collectors assigned to the task or Admins can update.
       allow update: if isSignedIn() && (
         isAdmin() ||
         resource.data.assignedCollectorId == request.auth.uid
@@ -63,12 +67,10 @@ service cloud.firestore {
 
     match /complaints/{complaintId} {
       allow create: if isSignedIn();
-      
       allow read: if isSignedIn() && (
         isAdmin() ||
         resource.data.userId == request.auth.uid
       );
-      
       allow update, delete: if isAdmin();
     }
 

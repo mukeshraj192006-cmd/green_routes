@@ -7,7 +7,7 @@ import { WorkerMap } from '@/components/admin/worker-map';
 import { PerformanceChart } from '@/components/admin/performance-chart';
 import { RouteOptimizerCard } from '@/components/admin/route-optimizer-card';
 import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { collection, query, orderBy, limit } from 'firebase/firestore';
+import { collection, query, limit, orderBy } from 'firebase/firestore';
 import { CollectionRequest, Complaint } from '@/lib/types';
 import {
   Activity,
@@ -22,9 +22,10 @@ export default function AdminDashboardPage() {
   const { user, loading: userLoading } = useUser();
   const firestore = useFirestore();
 
-  // STRICT GUARD: Match TitleCase role and ensure stable dependency
+  // STRICT GUARD: Admin Dashboard requires explicit 'Admin' role.
   const isAdmin = useMemo(() => user?.role === 'Admin', [user?.role]);
 
+  // Queries are only built if the user is definitively an Admin.
   const requestsQuery = useMemoFirebase(() => {
     if (!firestore || !isAdmin) return null;
     return query(collection(firestore, 'wasteRequests'), limit(100));

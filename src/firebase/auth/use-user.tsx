@@ -39,19 +39,19 @@ export function useUser() {
     const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
       if (firebaseUser) {
         setLoading(true);
-        // Use a real-time listener for the user profile to handle registration lag
+        // Real-time listener for the user profile to handle casing and registration lag
         const unsubscribeProfile = onSnapshot(
           doc(db, "users", firebaseUser.uid),
           (userDoc) => {
             if (userDoc.exists()) {
               const userData = userDoc.data();
               
-              // Normalize role to TitleCase to match Security Rules
+              // Standardize role to TitleCase ('Admin', 'Household', 'Worker')
               let normalizedRole: UserRole = 'Household';
-              const rawRole = userData?.role || 'Household';
+              const rawRole = (userData?.role || 'Household').toLowerCase();
               
-              if (rawRole.toLowerCase() === 'admin') normalizedRole = 'Admin';
-              else if (rawRole.toLowerCase() === 'worker') normalizedRole = 'Worker';
+              if (rawRole === 'admin') normalizedRole = 'Admin';
+              else if (rawRole === 'worker') normalizedRole = 'Worker';
               else normalizedRole = 'Household';
 
               setUser({
@@ -62,7 +62,7 @@ export function useUser() {
               });
               localStorage.removeItem('worker_session');
             } else {
-              // Document might not exist yet during registration lag
+              // Fallback for new registrations while document propagates
               setUser({
                 uid: firebaseUser.uid,
                 displayName: firebaseUser.displayName || 'User',
