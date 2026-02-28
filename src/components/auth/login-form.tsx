@@ -60,7 +60,7 @@ export function LoginForm() {
       } else {
         await signInWithEmailAndPassword(auth, email, password);
         toast({ title: "Logged in successfully" });
-        // Let the useEffect in various pages handle the role-based redirect
+        // Redirection is handled by the useEffect or user actions
       }
     } catch (error: any) {
       toast({
