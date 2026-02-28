@@ -1,6 +1,6 @@
 /**
  * Madurai GreenRoutes Security Rules
- * Implements strict ownership-based access and restricted listing.
+ * Implements role-based and ownership-based access control.
  */
 
 rules_version = '2';
@@ -13,50 +13,32 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Check if user is an admin by looking up their profile document
+    // Direct check for admin role to avoid complex recursion
     function isAdmin() {
       return isSignedIn() && 
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Admin';
     }
 
-    // Ownership checks
-    function isHousehold(data) {
-      return request.auth.uid == data.householdId;
-    }
-
-    function isCollector(data) {
-      return request.auth.uid == data.assignedCollectorId;
-    }
-
     // --- COLLECTION RULES ---
 
     match /users/{userId} {
+      // Users can read/write their own profile; Admins can manage all
       allow read, write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
-    }
-
-    match /areas/{areaId} {
-      allow read: if isSignedIn();
-      allow write: if isAdmin();
     }
 
     match /wasteRequests/{requestId} {
       allow create: if isSignedIn();
       
-      // Separate get and list for strict ownership enforcement
-      allow get: if isSignedIn() && (
-        isHousehold(resource.data) || 
-        isCollector(resource.data) || 
-        isAdmin()
-      );
-      
-      // Listing is restricted to owners (via filtered queries) or Admins
-      allow list: if isSignedIn() && (
-        (request.query.limit <= 100 && (isHousehold(resource.data) || isCollector(resource.data))) ||
+      // Allow read/list if user is the household, the collector, or an admin
+      allow read: if isSignedIn() && (
+        resource.data.householdId == request.auth.uid || 
+        resource.data.assignedCollectorId == request.auth.uid || 
         isAdmin()
       );
 
+      // Only collectors or admins can update status/details
       allow update: if isSignedIn() && (
-        isCollector(resource.data) || 
+        resource.data.assignedCollectorId == request.auth.uid || 
         isAdmin()
       );
       
@@ -64,19 +46,26 @@ service cloud.firestore {
     }
 
     match /complaints/{complaintId} {
+      allow create: if isSignedIn();
+      
       allow read: if isSignedIn() && (
-        request.auth.uid == resource.data.userId || 
+        resource.data.userId == request.auth.uid || 
         isAdmin()
       );
-      allow create: if isSignedIn();
+      
       allow update, delete: if isAdmin();
     }
 
     match /workerDailySummaries/{summaryId} {
       allow read: if isSignedIn() && (
-        request.auth.uid == resource.data.workerId || 
+        resource.data.workerId == request.auth.uid || 
         isAdmin()
       );
+      allow write: if isAdmin();
+    }
+
+    match /areas/{areaId} {
+      allow read: if isSignedIn();
       allow write: if isAdmin();
     }
   }

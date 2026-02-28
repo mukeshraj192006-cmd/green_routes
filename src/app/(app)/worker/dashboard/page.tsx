@@ -5,7 +5,7 @@ import { WorkerTaskMap } from '@/components/worker/worker-task-map';
 import { TaskListSimple } from '@/components/worker/task-list-simple';
 import { TasksOverview } from '@/components/worker/tasks-overview';
 import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy } from 'firebase/firestore';
+import { collection, query, where, orderBy, limit } from 'firebase/firestore';
 import { CollectionRequest } from '@/lib/types';
 import { Map as MapIcon, List, Loader2, ShieldAlert } from 'lucide-react';
 
@@ -20,7 +20,8 @@ export default function WorkerDashboardPage() {
     return query(
       collection(firestore, 'wasteRequests'),
       where('assignedCollectorId', '==', user.uid),
-      orderBy('requestedAt', 'desc')
+      orderBy('requestedAt', 'desc'),
+      limit(50)
     );
   }, [firestore, user?.uid, user?.role]);
 
@@ -36,7 +37,7 @@ export default function WorkerDashboardPage() {
   
   const totalTasksCount = (requests?.length || 0);
 
-  if (userLoading) {
+  if (userLoading || (tasksLoading && !requests)) {
     return (
       <div className="flex h-96 items-center justify-center">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
@@ -77,7 +78,7 @@ export default function WorkerDashboardPage() {
       </div>
 
       <div className="mt-2 min-h-[60vh]">
-        {tasksLoading ? (
+        {tasksLoading && !requests ? (
            <div className="flex h-48 items-center justify-center">
              <Loader2 className="h-8 w-8 animate-spin text-primary" />
            </div>

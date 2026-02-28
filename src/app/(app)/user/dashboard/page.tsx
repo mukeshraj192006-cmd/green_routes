@@ -15,7 +15,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { useCollection, useUser, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy } from 'firebase/firestore';
+import { collection, query, where, orderBy, limit } from 'firebase/firestore';
 import { CollectionRequest } from '@/lib/types';
 
 export default function UserDashboardPage() {
@@ -28,7 +28,8 @@ export default function UserDashboardPage() {
     return query(
       collection(firestore, 'wasteRequests'),
       where('householdId', '==', user.uid),
-      orderBy('requestedAt', 'desc')
+      orderBy('requestedAt', 'desc'),
+      limit(50)
     );
   }, [firestore, user?.uid, user?.role]);
 
@@ -38,7 +39,7 @@ export default function UserDashboardPage() {
     return requests?.find((r) => r.status === 'Assigned' || r.status === 'Pending');
   }, [requests]);
 
-  if (userLoading || requestsLoading) {
+  if (userLoading || (requestsLoading && !requests)) {
     return (
       <div className="flex h-96 items-center justify-center">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />

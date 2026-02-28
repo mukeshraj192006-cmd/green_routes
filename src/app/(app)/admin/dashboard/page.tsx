@@ -27,17 +27,17 @@ export default function AdminDashboardPage() {
 
   const requestsQuery = useMemoFirebase(() => {
     if (!firestore || !isAdmin) return null;
-    return collection(firestore, 'wasteRequests');
+    return query(collection(firestore, 'wasteRequests'), limit(100));
   }, [firestore, isAdmin]);
 
   const complaintsQuery = useMemoFirebase(() => {
     if (!firestore || !isAdmin) return null;
-    return query(collection(firestore, 'complaints'), orderBy('raisedAt', 'desc'), limit(10));
+    return query(collection(firestore, 'complaints'), orderBy('timestamp', 'desc'), limit(10));
   }, [firestore, isAdmin]);
 
   const usersQuery = useMemoFirebase(() => {
     if (!firestore || !isAdmin) return null;
-    return collection(firestore, 'users');
+    return query(collection(firestore, 'users'), limit(50));
   }, [firestore, isAdmin]);
 
   const { data: requests, loading: requestsLoading } = useCollection<CollectionRequest>(requestsQuery);
