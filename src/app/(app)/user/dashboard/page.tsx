@@ -23,6 +23,7 @@ export default function UserDashboardPage() {
   const firestore = useFirestore();
 
   // Households must query only their own requests to satisfy security rules.
+  // Using 'householdId' filter ensures Firestore allows the 'list' operation.
   const requestsQuery = useMemoFirebase(() => {
     if (!firestore || !user?.uid || user.role !== 'Household') return null;
     return query(

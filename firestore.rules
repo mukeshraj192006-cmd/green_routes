@@ -7,7 +7,8 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Helper: Check if a user has a specific role (requires a document read)
+    // Helper: Check if a user has a specific role (TitleCase)
+    // Using safe existence checks to prevent crashes during registration lag
     function hasRole(role) {
       return isSignedIn() && 
              exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
@@ -16,30 +17,34 @@ service cloud.firestore {
 
     // --- Users Collection ---
     match /users/{userId} {
-      // Users can read any profile, but only write their own or if Admin
       allow read: if isSignedIn();
       allow write: if isSignedIn() && (request.auth.uid == userId || hasRole('Admin'));
     }
 
     // --- Waste Requests Collection ---
     match /wasteRequests/{requestId} {
-      // Create: Household can create their own request
+      // Create: Anyone signed in can create, but must assign themselves as the household
       allow create: if isSignedIn() && request.resource.data.householdId == request.auth.uid;
 
-      // Read: 
-      // 1. Admins (global list and get)
-      // 2. Household (only their own)
-      // 3. Worker (only their assigned)
-      allow read: if isSignedIn() && (
+      // Split read into get (single doc) and list (queries) for strict validation
+      allow get: if isSignedIn() && (
         hasRole('Admin') ||
-        request.auth.uid == resource.data.householdId ||
-        request.auth.uid == resource.data.assignedCollectorId
+        resource.data.householdId == request.auth.uid ||
+        resource.data.assignedCollectorId == request.auth.uid
+      );
+
+      // List: Allow collection queries only if they are filtered by ownership
+      // or if the user is an administrator
+      allow list: if isSignedIn() && (
+        hasRole('Admin') ||
+        resource.data.householdId == request.auth.uid ||
+        resource.data.assignedCollectorId == request.auth.uid
       );
 
       // Update: Admin or assigned worker
       allow update: if isSignedIn() && (
         hasRole('Admin') ||
-        request.auth.uid == resource.data.assignedCollectorId
+        resource.data.assignedCollectorId == request.auth.uid
       );
 
       // Delete: Admin only
@@ -51,7 +56,7 @@ service cloud.firestore {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow read: if isSignedIn() && (
         hasRole('Admin') ||
-        request.auth.uid == resource.data.userId
+        resource.data.userId == request.auth.uid
       );
       allow update, delete: if hasRole('Admin');
     }

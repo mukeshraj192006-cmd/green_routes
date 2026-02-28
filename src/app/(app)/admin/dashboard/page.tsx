@@ -22,11 +22,14 @@ export default function AdminDashboardPage() {
   const { user, loading: userLoading } = useUser();
   const firestore = useFirestore();
 
-  // Guard against unauthenticated or non-admin access
-  const isAdmin = useMemo(() => user?.role === 'Admin', [user?.role]);
+  // STRICT GUARD: Match TitleCase role and ensure user is fully loaded
+  const isAdmin = useMemo(() => {
+    if (userLoading || !user) return false;
+    return user.role === 'Admin';
+  }, [user, userLoading]);
 
-  // STRICT GUARD: Match TitleCase role and ensure query only builds for admins.
-  // The query MUST NOT be created unless isAdmin is true.
+  // These queries MUST NOT be created unless isAdmin is confirmed.
+  // This prevents non-admin users from triggering root-level collection fetches.
   const requestsQuery = useMemoFirebase(() => {
     if (!firestore || !isAdmin) return null;
     return query(collection(firestore, 'wasteRequests'), limit(100));
@@ -71,6 +74,7 @@ export default function AdminDashboardPage() {
         <ShieldAlert className="h-12 w-12 text-destructive opacity-50" />
         <p className="text-xl font-headline font-bold">Access Denied</p>
         <p>Administrator role required to view this dashboard.</p>
+        <p className="text-sm">You are logged in as: <strong>{user?.role || 'Guest'}</strong></p>
       </div>
     );
   }
